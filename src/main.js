@@ -755,5 +755,5 @@ function loop() {
   $('clickStart').addEventListener('click', begin);
   addEventListener('keydown', begin);
   // debug / screenshot hooks
-  window.__debug = { app, camera, scene, director, stadiums, city, env, startMatch, STADIUMS, LEAGUES, settings, playIntro, applyTime, introShots, revealShot };
+  window.__debug = { app, input, camera, scene, director, stadiums, city, env, startMatch, STADIUMS, LEAGUES, settings, playIntro, applyTime, introShots, revealShot };
 })();

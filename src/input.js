@@ -43,47 +43,60 @@ export class Input {
     this.isTouch = true;
     const zone = document.getElementById('stickZone');
     const stick = document.getElementById('stick'), knob = document.getElementById('knob');
-    const R = 80; // joystick travel in px
-    let id = null, cx = 0, cy = 0;
+    let id = null, cx = 0, cy = 0, R = 110;
     const place = (x, y) => {
       const r = stick.offsetWidth / 2;
       stick.style.left = (x - r) + 'px'; stick.style.top = (y - r) + 'px'; stick.style.bottom = 'auto';
     };
-    zone.addEventListener('touchstart', (e) => {
-      if (id !== null) return;
-      const t = e.changedTouches[0];
-      id = t.identifier; cx = t.clientX; cy = t.clientY;
+    // Pointer Events + pointer capture: the most reliable way on Android Chrome; the finger can't be "lost"
+    const grab = (x, y, pid) => {
+      id = pid; cx = x; cy = y;
+      R = (stick.offsetWidth / 2) * 0.62;
       place(cx, cy); stick.classList.add('on');
-      e.preventDefault();
-    }, { passive: false });
-    window.addEventListener('touchmove', (e) => {
-      for (const t of e.changedTouches) if (t.identifier === id) {
-        let dx = (t.clientX - cx) / R, dy = (t.clientY - cy) / R;
-        const l = Math.hypot(dx, dy);
-        if (l > 1) {
-          // let the stick follow the finger so it never "runs out"
-          cx += (dx / l) * (l - 1) * R; cy += (dy / l) * (l - 1) * R; place(cx, cy);
-          dx /= l; dy /= l;
-        }
-        const dz = Math.hypot(dx, dy) < 0.12 ? 0 : 1; // small dead zone
-        this.stick.x = dx * dz; this.stick.y = -dy * dz;
-        knob.style.transform = `translate(${dx * 60}px, ${dy * 60}px)`;
-        this.stickSprint = l > 1.15;
-      }
-    }, { passive: true });
-    const end = (e) => {
-      for (const t of e.changedTouches) if (t.identifier === id) {
-        id = null; this.stick.x = this.stick.y = 0; knob.style.transform = ''; this.stickSprint = false;
-        stick.classList.remove('on');
-      }
+      knob.style.transform = ''; this.stick.x = this.stick.y = 0;
     };
-    window.addEventListener('touchend', end); window.addEventListener('touchcancel', end);
+    const move = (x, y) => {
+      let dx = (x - cx) / R, dy = (y - cy) / R;
+      const l = Math.hypot(dx, dy);
+      if (l > 1) {
+        // the stick base follows the finger, so the white knob always stays under the thumb
+        cx += (dx / l) * (l - 1) * R; cy += (dy / l) * (l - 1) * R; place(cx, cy);
+        dx /= l; dy /= l;
+      }
+      const dz = Math.hypot(dx, dy) < 0.08 ? 0 : 1;
+      this.stick.x = dx * dz; this.stick.y = -dy * dz;
+      knob.style.transform = `translate(${dx * R}px, ${dy * R}px)`;
+      this.stickSprint = l > 0.97;
+    };
+    const release = () => {
+      id = null; this.stick.x = this.stick.y = 0; knob.style.transform = ''; this.stickSprint = false;
+      stick.classList.remove('on');
+    };
+    zone.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (id !== null && id !== e.pointerId) { try { zone.releasePointerCapture(id); } catch (_) {} }
+      try { zone.setPointerCapture(e.pointerId); } catch (_) {}
+      grab(e.clientX, e.clientY, e.pointerId);
+    });
+    zone.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== id) return;
+      e.preventDefault();
+      // use every coalesced sample so fast thumbs feel glued to the knob
+      const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+      const last = evs.length ? evs[evs.length - 1] : e;
+      move(last.clientX, last.clientY);
+    });
+    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) zone.addEventListener(ev, (e) => { if (e.pointerId === id) release(); });
+    zone.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+    zone.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+    zone.addEventListener('contextmenu', (e) => e.preventDefault());
     for (const b of document.querySelectorAll('#touch [data-a]')) {
       const a = b.dataset.a;
-      b.addEventListener('touchstart', (e) => { e.preventDefault(); this.hit.add(a); this.down.add(a); b.classList.add('down'); }, { passive: false });
-      const up = (e) => { e.preventDefault(); this.down.delete(a); b.classList.remove('down'); };
-      b.addEventListener('touchend', up, { passive: false });
-      b.addEventListener('touchcancel', up, { passive: false });
+      b.addEventListener('pointerdown', (e) => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (_) {} this.hit.add(a); this.down.add(a); b.classList.add('down'); });
+      const up = () => { this.down.delete(a); b.classList.remove('down'); };
+      for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, up);
+      b.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+      b.addEventListener('contextmenu', (e) => e.preventDefault());
     }
   }
 }
