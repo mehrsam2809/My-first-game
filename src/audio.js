@@ -1,4 +1,6 @@
-// Fully synthesised audio (no external files): crowd, drums, whistle, kicks, commentary voice
+// Synthesised crowd/whistle/kicks + a recorded (AI-voiced) Turkish commentator
+const VO = { kickoff: 3, goal_star: 3, goal: 3, goal_against: 2, shot_star: 3, shot: 3, save: 3, catch: 2, post: 2, bicycle: 2, header: 2,
+  volley: 1, skill: 2, steal: 2, corner: 2, throwin: 1, goalkick: 1, halftime: 2, fulltime: 2, siu: 1 };
 export class Audio {
   constructor() {
     this.ctx = null; this.muted = false; this.voice = true; this.excite = 0.3;
@@ -30,6 +32,39 @@ export class Audio {
     }
     lp.connect(this.chantGain).connect(this.master);
     this.beat = 0;
+    this.loadVoice();
+  }
+  // ---- commentator ----
+  loadVoice() {
+    this.vo = {}; this.voLast = {};
+    this.voGain = this.ctx.createGain(); this.voGain.gain.value = 1.15; this.voGain.connect(this.master);
+    for (const [k, n] of Object.entries(VO)) {
+      this.vo[k] = [];
+      for (let i = 0; i < n; i++) {
+        fetch(`assets/vo/${k}_${i}.mp3`).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status))
+          .then(ab => new Promise((res, rej) => this.ctx.decodeAudioData(ab, res, rej)))
+          .then(buf => this.vo[k].push(buf)).catch(() => { /* fall back to speech synthesis */ });
+      }
+    }
+  }
+  // play a commentator line; higher priority interrupts lower. Returns false if no clip is available.
+  commentate(key, priority = 1) {
+    if (!this.ctx || !this.vo || !this.vo[key] || !this.vo[key].length) return false;
+    if (this.muted || !this.voice) return true;
+    const now = this.ctx.currentTime;
+    if (this.voSrc && now < this.voEnd) {
+      if (priority <= this.voPri) return true; // someone is already talking
+      try { this.voSrc.stop(); } catch { /* ignore */ }
+    }
+    const arr = this.vo[key];
+    let i = Math.floor(Math.random() * arr.length);
+    if (arr.length > 1 && i === this.voLast[key]) i = (i + 1) % arr.length;
+    this.voLast[key] = i;
+    const src = this.ctx.createBufferSource(); src.buffer = arr[i];
+    src.connect(this.voGain); src.start();
+    this.voSrc = src; this.voPri = priority; this.voEnd = now + arr[i].duration;
+    try { window.speechSynthesis && speechSynthesis.cancel(); } catch { /* ignore */ }
+    return true;
   }
   setCrowd(level) { this.crowdLevel = level; }
   update(dt, excite, active) {

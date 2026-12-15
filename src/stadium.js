@@ -1,4 +1,22 @@
 import * as THREE from 'three';
+// photo-real grass blade detail (AI generated, tileable), multiplied over the painted stripes + lines
+let grassDetailTex = null;
+function addGrassDetail(mat) {
+  if (!grassDetailTex) {
+    grassDetailTex = new THREE.TextureLoader().load('assets/grass_detail.jpg');
+    grassDetailTex.wrapS = grassDetailTex.wrapT = THREE.RepeatWrapping;
+    grassDetailTex.colorSpace = THREE.NoColorSpace;
+    grassDetailTex.anisotropy = 8;
+  }
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uGrass = { value: grassDetailTex };
+    sh.fragmentShader = 'uniform sampler2D uGrass;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      float gd1 = texture2D(uGrass, vMapUv * vec2(60.0, 40.0)).r;
+      float gd2 = texture2D(uGrass, vMapUv * vec2(13.0, 8.7) + 0.37).r;
+      float gd = (gd1 * 0.7 + gd2 * 0.3) * 2.0;
+      diffuseColor.rgb *= mix(1.0, gd, 0.6);`);
+  };
+}
 import { pitchTexture, netTexture, ledTexture, seatTexture, canvasTexture, rng } from './textures.js';
 
 export const STADIUMS = {
@@ -36,8 +54,9 @@ function ringPoint(st, t, d, out) {
 }
 
 export class Stadium {
-  constructor(def, scene, worldPos, { detailed = false, quality = 'high', wet = false } = {}) {
+  constructor(def, scene, worldPos, { detailed = false, quality = 'high', wet = false, fan = '' } = {}) {
     this.def = def;
+    this.fan = fan;
     this.root = new THREE.Group();
     this.root.position.copy(worldPos);
     scene.add(this.root);
@@ -68,6 +87,7 @@ export class Stadium {
       track.rotation.x = -Math.PI / 2; track.position.y = 0.0; track.receiveShadow = true; R.add(track);
     }
     this.pitchMat = new THREE.MeshStandardMaterial({ map: pitchTexture(wet), roughness: wet ? 0.35 : 0.82, metalness: 0 });
+    addGrassDetail(this.pitchMat);
     const pitch = new THREE.Mesh(new THREE.PlaneGeometry(120, 80), this.pitchMat);
     pitch.rotation.x = -Math.PI / 2; pitch.position.y = 0.02; pitch.receiveShadow = true;
     R.add(pitch);
@@ -329,6 +349,7 @@ export class Stadium {
 
   buildBoards() {
     const lines = ['İSTANBUL 2026', 'BOĞAZ KUPASI', 'GOL!', 'SİMİT & ÇAY', 'VAPUR HATTI', 'İKİ KITA TEK ŞEHİR', 'TAKSİM', 'GALATA'];
+    if (this.fan) { lines[2] = `★ ${this.fan} ★`; lines[6] = `HOŞ GELDİN ${this.fan}`; }
     const tex = ledTexture(lines, ['#c8102e', '#0b5ed7', '#111', '#f59f00', '#008b8b', '#6f2dbd', '#c8102e', '#1f7a3a']);
     tex.repeat.set(3, 1);
     this.ledTex = tex;
@@ -363,7 +384,9 @@ export class Stadium {
     g.fillStyle = '#04060a'; g.fillRect(0, 0, 512, 192);
     g.fillStyle = '#ffffff'; g.font = 'bold 56px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
     if (msg) {
-      g.fillStyle = '#ffd400'; g.font = 'bold 80px Arial Black, Arial'; g.fillText(msg, 256, 96);
+      g.fillStyle = '#ffd400'; g.font = 'bold 80px Arial Black, Arial';
+      const mw = g.measureText(msg).width; if (mw > 480) g.font = `bold ${Math.floor(80 * 480 / mw)}px Arial Black, Arial`;
+      g.fillText(msg, 256, 96);
     } else {
       g.fillText(`${home} ${sh} - ${sa} ${away}`, 256, 80);
       g.font = 'bold 40px Arial'; g.fillStyle = '#7cf'; g.fillText(clock, 256, 150);
@@ -450,10 +473,11 @@ export class Stadium {
     void gr;
     g.fillStyle = st.colors[0]; g.fillRect(50, 0, 300, 40);
     g.font = 'bold 34px Arial Black, Arial';
-    const tw = g.measureText(st.crowdMosaic).width;
+    const mosText = this.fan ? `★ ${this.fan} ★` : st.crowdMosaic;
+    const tw = g.measureText(mosText).width;
     if (tw > 280) g.font = `bold ${Math.floor(34 * 280 / tw)}px Arial Black, Arial`;
     g.fillStyle = st.colors[1]; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(st.crowdMosaic, 200, 22);
+    g.fillText(mosText, 200, 22);
     const md = g.getImageData(0, 0, 400, 40).data;
     const homeC = [new THREE.Color(st.colors[0]), new THREE.Color(st.colors[1])];
     const awayC = new THREE.Color('#00a7a7');

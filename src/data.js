@@ -53,7 +53,7 @@ const LAST = ['Yılmaz', 'Kaya', 'Demir', 'Şahin', 'Çelik', 'Aydın', 'Öztür
 
 function hashStr(s) { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
 
-export function makeRoster(teamName, { withRonaldo = false, strength = 1 } = {}) {
+export function makeRoster(teamName, { withRonaldo = false, strength = 1, fan = '' } = {}) {
   let s = hashStr(teamName);
   const r = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
   const nums = [1, 2, 4, 5, 3, 8, 6, 10, 11, 9, 7];
@@ -72,6 +72,9 @@ export function makeRoster(teamName, { withRonaldo = false, strength = 1 } = {})
       name: 'RONALDO', num: 7, star: true, height: 1.87, skin: '#d2a07a', hair: '#1a120c',
       stats: { speed: 9.4, shot: 0.97, pass: 0.86, dribble: 0.93, tackle: 0.45 },
     };
+  }
+  if (fan) {
+    roster[7] = { name: fan, num: 10, fan: true, stats: { speed: 9.0, shot: 0.9, pass: 0.9, dribble: 0.9, tackle: 0.6 } };
   }
   return roster;
 }

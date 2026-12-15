@@ -233,6 +233,8 @@ export function ledTexture(lines, colors) {
       g.fillRect(i * seg, 0, seg, H);
       g.fillStyle = '#ffffff';
       g.font = 'bold 40px Arial, sans-serif';
+      const tw = g.measureText(txt).width;
+      if (tw > seg - 16) g.font = `bold ${Math.floor(40 * (seg - 16) / tw)}px Arial, sans-serif`;
       g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillText(txt, i * seg + seg / 2, H / 2 + 2);
     });

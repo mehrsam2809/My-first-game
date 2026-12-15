@@ -24,6 +24,12 @@ const settings = Object.assign({ quality: 'high', voice: 'on', time: 'sunset', w
 if (params.get('q')) settings.quality = params.get('q');
 const saveSettings = () => localStorage.setItem('istanbul-gol-settings', JSON.stringify(settings));
 const Q = settings.quality;
+if (params.get('isim')) { settings.fan = params.get('isim'); localStorage.setItem('istanbul-gol-settings', JSON.stringify(settings)); }
+function applyFanBranding() {
+  const f = fanName();
+  document.querySelectorAll('.logo small').forEach(el => { el.textContent = f ? `${f} İÇİN ÖZEL` : "BOĞAZ'IN YILDIZLARI"; });
+}
+const fanName = () => (settings.fan || '').trim().toLocaleUpperCase('tr-TR').slice(0, 14);
 
 // ---------------- renderer ----------------
 const canvas = $('gl');
@@ -202,7 +208,7 @@ function flyToStadiumShots(id) {
   const st = stadiums[id], c = st.root.position, def = STADIUMS[id];
   return [
     { path: [c.clone().add(new V3(-900, 420, 900)), c.clone().add(new V3(-260, 160, 260)), c.clone().add(new V3(0, 70, 120)), c.clone().add(new V3(20, 28, 70))], look: (e) => c.clone().add(new V3(0, 20 - e * 20, 0)), dur: 7, fov: 45, title: def.name, text: `${def.district} · ${def.capacity} seyirci · Ev sahibi: ${app.ctx.teams[1].name}`, ease: 'linear' },
-    { path: orbit(c.clone(), 46, 6, Math.PI * 0.6, Math.PI * 1.4, 10).map(p => p.setY(c.y + 3 + Math.random() * 0.01)), look: (e) => c.clone().add(new V3(0, 1, 0)), dur: 6, fov: 50, title: 'Tribünler hazır!', text: 'Koreografi: ' + def.crowdMosaic, onStart: () => { st.crowdUniforms && (st.mosaicTarget = 1); audio.roar(); } },
+    { path: orbit(c.clone(), 46, 6, Math.PI * 0.6, Math.PI * 1.4, 10).map(p => p.setY(c.y + 3 + Math.random() * 0.01)), look: (e) => c.clone().add(new V3(0, 1, 0)), dur: 6, fov: 50, title: 'Tribünler hazır!', text: 'Koreografi: ' + (fanName() ? `★ ${fanName()} ★` : def.crowdMosaic), onStart: () => { st.crowdUniforms && (st.mosaicTarget = 1); audio.roar(); } },
   ];
 }
 
@@ -263,7 +269,7 @@ function setupMenus() {
       return goScreen('leagueMenu');
     }
     if (g === 'intro') { playIntro(() => { menuStack = ['mainMenu']; ui.show('mainMenu'); app.mode = 'menu'; }); return; }
-    if (g === 'settings') return goScreen('settingsMenu');
+    if (g === 'settings') { $('fanName').value = settings.fan || ''; return goScreen('settingsMenu'); }
   }));
   $('startMatch').onclick = () => {
     audio.init();
@@ -362,7 +368,7 @@ function startMatch(o) {
   let them = { ...o.them, kit: { gkShirt: '#f28c00', ...o.them.kit } };
   them = resolveKits(them, ours);
   const teams = [
-    { ...ours, roster: makeRoster(ours.name, { withRonaldo: true }) },
+    { ...ours, roster: makeRoster(ours.name, { withRonaldo: true, fan: fanName() }) },
     { ...them, roster: makeRoster(them.name, { strength: o.strength || 1 }) },
   ];
   app.ctx = { ...o, teams, def };
@@ -371,7 +377,7 @@ function startMatch(o) {
   if (app.stadium) disposeDetailed();
   const low = stadiums[o.stadium];
   low.root.visible = false;
-  const st = new Stadium(def, scene, low.root.position.clone(), { detailed: true, quality: Q, wet: settings.weather === 'rain' });
+  const st = new Stadium(def, scene, low.root.position.clone(), { detailed: true, quality: Q, wet: settings.weather === 'rain', fan: fanName() });
   st.low = low;
   app.stadium = st;
   st.enableLights(true, env.nightFactor, Q);
@@ -394,6 +400,7 @@ function startMatch(o) {
     audio.whistle(1);
     match.camCut = true;
     commentary(`${teams[0].name} - ${teams[1].name} maçı başlıyor! Ronaldo sahada!`, true);
+    if (fanName()) setTimeout(() => { commentary(`Ve bugün sahada Ronaldo'nun yanında ${fanName()} var! Tribünler onun adını haykırıyor!`); audio.say(`Bugün Ronaldo'nun yanında ${settings.fan.trim()} oynuyor!`); }, 3500);
   });
 }
 
@@ -432,8 +439,18 @@ function updateScore() {
 }
 
 let commentT = 0;
+// which recorded commentator line fits a commentary text
+const VO_MATCH = [
+  [/RÖVAŞATA|röveşata/i, 'bicycle', 3], [/Kafa vuruşu/, 'header', 2], [/Gelişine/, 'volley', 2],
+  [/Ronaldo vurdu|Ronaldo şut|uzaktan deniyor|Füze/, 'shot_star', 2], [/şutunu çekti/, 'shot', 2],
+  [/Direk|direk/, 'post', 3], [/kucakladı|güvenli yakaladı/, 'catch', 1], [/kurtarış|çeldi/, 'save', 3],
+  [/çalım şov|Ayak sıyırma|konuşturuyor/, 'skill', 1], [/^Korner|Rakip korner/, 'corner', 1], [/Taç atışı|taç atışı/, 'throwin', 1],
+  [/Kale vuruşu/, 'goalkick', 1], [/başlıyor|başladı/, 'kickoff', 2], [/Topu kaptı|müdahale/, 'steal', 1],
+];
 function commentary(text, speak = false) {
   const c = $('comment'); c.textContent = text; c.style.opacity = 1; commentT = 3.2;
+  const hit = VO_MATCH.find(([re]) => re.test(text));
+  if (hit && audio.commentate(hit[1], hit[2])) return;
   if (speak) audio.say(text);
 }
 
@@ -473,7 +490,8 @@ function onMatchEvent(name, data) {
       const t = { 'taç': 'TAÇ', 'korner': 'KORNER', 'aut': 'AUT' }[data.kind] || '';
       const el = $('setLabel'); el.textContent = t; el.style.opacity = 1;
       clearTimeout(app._lt); app._lt = setTimeout(() => el.style.opacity = 0, 2200);
-      if (data.kind === 'korner') audio.say('Korner!', { rate: 1.1 }); else if (data.kind === 'taç') audio.say('Taç.', { rate: 1.1 });
+      const vk = { 'korner': 'corner', 'taç': 'throwin', 'aut': 'goalkick' }[data.kind];
+      if (!audio.commentate(vk, 1)) { if (data.kind === 'korner') audio.say('Korner!', { rate: 1.1 }); else if (data.kind === 'taç') audio.say('Taç.', { rate: 1.1 }); }
       break;
     }
     case 'save': excite = 0.9; audio.roar(); break;
@@ -490,17 +508,24 @@ function onMatchEvent(name, data) {
       const b = $('banner'); b.querySelector('p').textContent = `${scorerName} · ${m.gameClock()}`;
       b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
       const isStar = sc && sc.star && !data.own;
-      audio.say(isStar ? 'Gooool! Ronaldo! Ronaldo! İnanılmaz bir gol!' : `Gooool! ${data.team === 0 ? m.teams[0].name : m.teams[1].name} golü buldu!`, { rate: 1.15, pitch: 1.1 });
+      if (sc && sc.fan && !data.own) {
+        audio.commentate('goal', 9);
+        setTimeout(() => audio.say(`${settings.fan.trim()}! ${settings.fan.trim()}! Muhteşem bir gol!`, { rate: 1.1, pitch: 1.1 }), 1600);
+        app.stadium.mosaicTarget = 1;
+        setTimeout(() => commentary(`GOOOL! ${fanName()} attı! Ronaldo bile alkışlıyor!`), 300);
+      } else
+      if (!audio.commentate(isStar ? 'goal_star' : data.team === 0 ? 'goal' : 'goal_against', 9))
+        audio.say(isStar ? 'Gooool! Ronaldo! Ronaldo! İnanılmaz bir gol!' : `Gooool! ${data.team === 0 ? m.teams[0].name : m.teams[1].name} golü buldu!`, { rate: 1.15, pitch: 1.1 });
       startFlares(data.side);
       const top = worldOf(new V3(0, app.stadium.def.roofH + 30, 0));
       for (let i = 0; i < 6; i++) setTimeout(() => { particles.firework(top.clone().add(new V3((Math.random() - 0.5) * 120, Math.random() * 40, (Math.random() - 0.5) * 80))); audio.boom(); }, i * 350);
       particles.confetti(worldOf(new V3(data.side * 46, 12, 0)), app.stadium.def.colors.concat(['#ffffff']));
       if (data.team === 1) app.stadium.mosaicTarget = 1;
-      app.stadium.drawScreen(m.teams[0].short, m.teams[1].short, m.teams[0].score, m.teams[1].score, '', 'GOOOL!');
+      app.stadium.drawScreen(m.teams[0].short, m.teams[1].short, m.teams[0].score, m.teams[1].score, '', sc && sc.fan && !data.own ? `GOL ${fanName()}!` : 'GOOOL!');
       break;
     }
     case 'celebrate':
-      if (data.star) setTimeout(() => audio.say('Siiiiuuuu!', { rate: 0.6, pitch: 0.7, lang: 'pt-PT' }), 900);
+      if (data.star) setTimeout(() => { if (!audio.commentate('siu', 8)) audio.say('Siiiiuuuu!', { rate: 0.6, pitch: 0.7, lang: 'pt-PT' }); }, 2600);
       break;
     case 'goalDone':
       if (m.startReplay()) { $('replayTag').classList.remove('hidden'); app.replaying = true; }
@@ -508,10 +533,10 @@ function onMatchEvent(name, data) {
       break;
     case 'halftime':
       setTimeout(() => startInterlude(), 2200);
-      commentary('İlk yarı sona erdi!', true);
+      commentary('İlk yarı sona erdi!', !audio.commentate('halftime', 5));
       break;
     case 'fulltime':
-      commentary('Maç sona erdi!', true);
+      commentary('Maç sona erdi!', !audio.commentate('fulltime', 5));
       setTimeout(() => finale(), 2500);
       break;
   }
@@ -658,7 +683,11 @@ function hud(dt) {
     pn.textContent = `${m.ctrl.num} ${m.ctrl.name}`;
     pn.className = m.ctrl.star ? 'star' : '';
   } else pn.style.display = 'none';
-  if ((app.screenT = (app.screenT || 0) - dt) < 0 && m.state !== 'goal') { app.screenT = 1; app.stadium.drawScreen(m.teams[0].short, m.teams[1].short, m.teams[0].score, m.teams[1].score, m.gameClock()); }
+  if ((app.screenT = (app.screenT || 0) - dt) < 0 && m.state !== 'goal') {
+    app.screenT = 1;
+    const fan = fanName(), welcome = fan && (m.clock < 10 || (m.clock % 60) < 6);
+    app.stadium.drawScreen(m.teams[0].short, m.teams[1].short, m.teams[0].score, m.teams[1].score, m.gameClock(), welcome ? `HOŞ GELDİN ${fan}!` : undefined);
+  }
 }
 
 // ---------------- main loop ----------------
@@ -741,6 +770,9 @@ function loop() {
   }
   setupMenus();
   audio.voice = settings.voice === 'on';
+  applyFanBranding();
+  $('fanName').addEventListener('input', (e) => { settings.fan = e.target.value; saveSettings(); applyFanBranding(); });
+  $('fanName').addEventListener('keydown', (e) => e.stopPropagation());
   ui.show('clickStart');
   ui.fade(0);
   app.mode = 'menu';
@@ -755,5 +787,5 @@ function loop() {
   $('clickStart').addEventListener('click', begin);
   addEventListener('keydown', begin);
   // debug / screenshot hooks
-  window.__debug = { app, input, camera, scene, director, stadiums, city, env, startMatch, STADIUMS, LEAGUES, settings, playIntro, applyTime, introShots, revealShot };
+  window.__debug = { app, input, audio, camera, scene, director, stadiums, city, env, startMatch, STADIUMS, LEAGUES, settings, playIntro, applyTime, introShots, revealShot };
 })();

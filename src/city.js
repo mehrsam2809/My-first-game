@@ -9,27 +9,51 @@ const V3 = THREE.Vector3;
 // Shared uniform for night lighting of windows etc.
 export const nightUniform = { value: 0 };
 
-function addWindowShader(mat, litFrac = 0.4, cell = [3.4, 3.2]) {
+// AI-generated, tileable surface photos (plaster detail for walls, terracotta tiles for roofs)
+const texLoader = new THREE.TextureLoader();
+let wallTex = null, roofTex = null;
+function surfaceTextures() {
+  if (!wallTex) {
+    wallTex = texLoader.load('assets/wall_detail.jpg'); wallTex.colorSpace = THREE.NoColorSpace;
+    roofTex = texLoader.load('assets/roof_tiles.jpg'); roofTex.colorSpace = THREE.SRGBColorSpace;
+    for (const t of [wallTex, roofTex]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; }
+  }
+}
+
+function addWindowShader(mat, litFrac = 0.4, cell = [3.4, 3.2], detail = false) {
+  if (detail) surfaceTextures();
+  // each variant needs its own compiled program (the closure source is identical, so three.js would share it)
+  mat.customProgramCacheKey = () => `win-${litFrac}-${cell[0]}-${cell[1]}-${detail}`;
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uNight = nightUniform;
+    if (detail) { sh.uniforms.uWall = { value: wallTex }; sh.uniforms.uRoof = { value: roofTex }; }
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vWN;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vWN; varying float vIH;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vec4 wp_ = vec4(transformed, 1.0);
         vec3 wn_ = objectNormal;
+        vIH = 0.0;
         #ifdef USE_INSTANCING
+          vIH = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453);
           wp_ = instanceMatrix * wp_;
           wn_ = mat3(instanceMatrix) * wn_;
         #endif
         wp_ = modelMatrix * wp_;
         vWP = wp_.xyz; vWN = normalize(mat3(modelMatrix) * wn_);`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vWN; uniform float uNight;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vWN; varying float vIH; uniform float uNight;' + (detail ? '\nuniform sampler2D uWall; uniform sampler2D uRoof;' : ''))
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         float isWall_ = 1.0 - step(0.5, abs(vWN.y));
         float hz_ = abs(vWN.x) > 0.5 ? vWP.z : vWP.x;
         vec2 cell_ = vec2(hz_ / ${cell[0].toFixed(2)}, vWP.y / ${cell[1].toFixed(2)});
         vec2 f_ = fract(cell_); vec2 id_ = floor(cell_);
+        ${detail ? `
+        float wd_ = texture2D(uWall, vec2(hz_, vWP.y) / 7.0).r * 2.0;
+        diffuseColor.rgb *= mix(1.0, wd_, 0.6 * isWall_);
+        float top_ = step(0.5, vWN.y);
+        vec3 tile_ = texture2D(uRoof, vWP.xz / 3.5).rgb;
+        diffuseColor.rgb = mix(diffuseColor.rgb, tile_ * 0.9, top_ * step(0.4, vIH));
+        roughnessFactor = mix(roughnessFactor, 0.95, isWall_);` : ''}
         float win_ = step(0.22, f_.x) * step(f_.x, 0.78) * step(0.28, f_.y) * step(f_.y, 0.82) * isWall_;
         float h_ = fract(sin(dot(id_ + floor(vWP.xz / 40.0), vec2(12.9898, 78.233))) * 43758.5453);
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.25 + vec3(0.03, 0.045, 0.06), win_ * 0.8);
@@ -152,7 +176,7 @@ export class City {
     const R = rng(11);
     const count = this.quality === 'low' ? 5000 : 10000;
     const box = new THREE.BoxGeometry(1, 1, 1); box.translate(0, 0.5, 0);
-    const bodyMat = addWindowShader(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 }));
+    const bodyMat = addWindowShader(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 }), 0.4, [3.4, 3.2], true);
     const bodies = new THREE.InstancedMesh(box, bodyMat, count);
     const roofGeo = new THREE.ConeGeometry(0.75, 1, 4, 1); roofGeo.rotateY(Math.PI / 4); roofGeo.translate(0, 0.5, 0);
     const roofs = new THREE.InstancedMesh(roofGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 }), count);

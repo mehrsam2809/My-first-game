@@ -58,7 +58,7 @@ export class Match {
         const fb = new Footballer({ kit: team.kit, number: info.num, name: info.name, gk: role === 'GK', star: !!info.star, height: info.height || (1.74 + Math.random() * 0.14), seed: ti * 100 + i + 1, skin: info.skin, hair: info.hair });
         this.root.add(fb.root);
         const p = {
-          fb, team: ti, idx: i, role, isGK: role === 'GK', name: info.name, num: info.num, star: !!info.star,
+          fb, team: ti, idx: i, role, isGK: role === 'GK', name: info.name, num: info.num, star: !!info.star, fan: !!info.fan,
           fx, fz, pos: new V3(), vel: new V3(), yaw: 0, cd: 0, stun: 0, think: Math.random() * 0.3,
           dribbleDir: new V3(), lunge: 0, skillT: 0, hold: 0,
           stats: info.stats || { speed: 8, shot: 0.7, pass: 0.75, dribble: 0.6, tackle: 0.7 },
