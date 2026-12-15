@@ -31,7 +31,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPrefer
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, Q === 'high' ? 1.5 : Q === 'medium' ? 1.25 : 1));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
@@ -149,15 +149,18 @@ function revealShot() {
   if (!showcase) {
     const team = LEAGUES.superlig.teams[0];
     showcase = new Footballer({ kit: team.kit, number: 7, name: 'RONALDO', star: true, height: 1.87, skin: '#d2a07a', hair: '#1a120c', seed: 7 });
-    scene.add(showcase.root);
+    showcase.holder = new THREE.Group();
+    showcase.holder.add(showcase.root);
+    scene.add(showcase.holder);
     const spot = new THREE.SpotLight(0xfff4e0, 2.2, 0, 0.3, 0.5, 0);
-    spot.position.set(c.x, c.y + 40, c.z + 10);
+    spot.position.set(c.x + 6, c.y + 30, c.z + 14);
     spot.target = showcase.root;
     spot.castShadow = true;
     showcase.spot = spot; scene.add(spot);
   }
   showcase.root.visible = true; showcase.spot.visible = true;
-  showcase.root.position.set(c.x, c.y, c.z);
+  showcase.holder.position.copy(c);
+  showcase.root.position.set(0, 0, 0);
   showcase.root.rotation.y = 0;
   showcase.anim.speed = 0;
   const target = c.clone().add(new V3(0, 1.3, 0));

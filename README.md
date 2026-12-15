@@ -2,6 +2,11 @@
 
 İstanbul'da geçen, tarayıcıda çalışan 3D bir futbol oyunu. Three.js ile yazıldı; hiçbir dış görsel ya da ses dosyası kullanılmıyor. Her şey kodla üretiliyor.
 
+![Köprünün altından geçiş](docs/ekran/kopru.png)
+![Ronaldo](docs/ekran/ronaldo.png)
+![SIUUU sevinci](docs/ekran/siuuu.png)
+![Kadıköy gece maçı](docs/ekran/mac.png)
+
 ## Neler var?
 - **3D İstanbul:** Boğaz, Haliç, Marmara, 15 Temmuz Şehitler Köprüsü (gece renk değiştiren LED'leriyle), Galata Kulesi, Ayasofya, Sultanahmet, Süleymaniye, Ortaköy Camii, Kız Kulesi, Çamlıca Kulesi, Dolmabahçe Sarayı, Levent gökdelenleri, vapurlar, martılar ve köprüden geçen arabalar.
 - **4 İstanbul stadyumu:** Ali Sami Yen (Seyrantepe), Şükrü Saracoğlu (Kadıköy), Dolmabahçe (Beşiktaş, Boğaz'a açık), Atatürk Olimpiyat (hilal çatısıyla).

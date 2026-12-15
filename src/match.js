@@ -734,8 +734,9 @@ export class Match {
     this.ref.root.rotation.y = Math.atan2(b.x - this.refPos.x, b.z - this.refPos.z);
     this.ref.update(dt);
     // markers
-    if (this.ctrl) {
-      this.ring.visible = true; this.arrow.visible = true;
+    const showMk = this.ctrl && this.state !== 'goal' && this.state !== 'halftime' && this.state !== 'fulltime';
+    this.ring.visible = this.arrow.visible = !!showMk;
+    if (showMk) {
       this.ring.position.set(this.ctrl.pos.x, 0.04, this.ctrl.pos.z);
       this.arrow.position.set(this.ctrl.pos.x, 2.35 * this.ctrl.fb.scale + 0.1 * Math.sin(this.clock * 6) + (this.ctrl.fb.root.position.y || 0), this.ctrl.pos.z);
       this.arrow.rotation.y += dt * 3;
