@@ -84,8 +84,10 @@
   #help kbd { background: rgba(255,255,255,.15); padding: 0 5px; border-radius: 3px; font-family: inherit; }
   body.touch #help { display: none; }
   #touch { position: fixed; inset: 0; z-index: 12; pointer-events: none; }
-  #stickZone { touch-action: none; position: absolute; left: 0; top: 80px; bottom: 0; width: 52%; pointer-events: auto; }
-  #stick { position: absolute; left: 40px; bottom: 40px; width: clamp(260px, 42vmin, 360px); height: clamp(260px, 42vmin, 360px); border-radius: 50%; background: rgba(255,255,255,.10); border: 3px solid rgba(255,255,255,.3); pointer-events: none; transition: opacity .2s; opacity: .55; }
+  #touch { --stk: clamp(240px, 38vmin, 330px); }
+  /* fixed joystick: never moves; the touch area is a bit larger than the ring so the thumb can't miss it */
+  #stickZone { touch-action: none; position: absolute; left: 0; bottom: 0; width: calc(var(--stk) + 110px); height: calc(var(--stk) + 110px); pointer-events: auto; }
+  #stick { position: absolute; left: 50px; bottom: 50px; width: var(--stk); height: var(--stk); border-radius: 50%; background: rgba(255,255,255,.12); border: 3px solid rgba(255,255,255,.4); pointer-events: none; opacity: .8; }
   #stick.on { opacity: 1; transition: none; }
   #knob { position: absolute; left: 50%; top: 50%; width: 48%; height: 48%; margin: -24% 0 0 -24%; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #fff, rgba(255,255,255,.75)); box-shadow: 0 0 0 4px rgba(0,180,255,.5), 0 0 24px rgba(0,0,0,.5); will-change: transform; }
   .tb { position: absolute; width: 96px; height: 96px; border-radius: 50%; background: rgba(0,0,0,.45); border: 3px solid rgba(255,255,255,.4); pointer-events: auto; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 16px; letter-spacing: .03em; touch-action: none; }

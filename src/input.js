@@ -44,29 +44,23 @@ export class Input {
     const zone = document.getElementById('stickZone');
     const stick = document.getElementById('stick'), knob = document.getElementById('knob');
     let id = null, cx = 0, cy = 0, R = 110;
-    const place = (x, y) => {
-      const r = stick.offsetWidth / 2;
-      stick.style.left = (x - r) + 'px'; stick.style.top = (y - r) + 'px'; stick.style.bottom = 'auto';
-    };
-    // Pointer Events + pointer capture: the most reliable way on Android Chrome; the finger can't be "lost"
+    // Fixed joystick: the ring stays where it is, only the white knob follows the thumb (clamped to the ring)
     const grab = (x, y, pid) => {
-      id = pid; cx = x; cy = y;
-      R = (stick.offsetWidth / 2) * 0.62;
-      place(cx, cy); stick.classList.add('on');
-      knob.style.transform = ''; this.stick.x = this.stick.y = 0;
+      id = pid;
+      const r = stick.getBoundingClientRect();
+      cx = r.left + r.width / 2; cy = r.top + r.height / 2;
+      R = r.width / 2 * 0.62;
+      stick.classList.add('on');
+      move(x, y);
     };
     const move = (x, y) => {
       let dx = (x - cx) / R, dy = (y - cy) / R;
       const l = Math.hypot(dx, dy);
-      if (l > 1) {
-        // the stick base follows the finger, so the white knob always stays under the thumb
-        cx += (dx / l) * (l - 1) * R; cy += (dy / l) * (l - 1) * R; place(cx, cy);
-        dx /= l; dy /= l;
-      }
-      const dz = Math.hypot(dx, dy) < 0.08 ? 0 : 1;
+      if (l > 1) { dx /= l; dy /= l; }
+      const dz = l < 0.12 ? 0 : 1;
       this.stick.x = dx * dz; this.stick.y = -dy * dz;
       knob.style.transform = `translate(${dx * R}px, ${dy * R}px)`;
-      this.stickSprint = l > 0.97;
+      this.stickSprint = l > 1.05;
     };
     const release = () => {
       id = null; this.stick.x = this.stick.y = 0; knob.style.transform = ''; this.stickSprint = false;
