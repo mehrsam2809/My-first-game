@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>İstanbul Gol — Boğaz'ın Yıldızları</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚽</text></svg>">
+<style>
+  :root { --acc: #00d1d1; --gold: #ffd400; --red: #e30a17; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; color: #fff; user-select: none; -webkit-user-select: none; touch-action: none; }
+  canvas#gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .hidden { display: none !important; }
+  #fade { position: fixed; inset: 0; background: #000; pointer-events: none; opacity: 1; transition: opacity .5s; z-index: 50; }
+  .lb { position: fixed; left: 0; right: 0; height: 0; background: #000; z-index: 20; transition: height .8s cubic-bezier(.6,0,.2,1); }
+  #lbTop { top: 0; } #lbBot { bottom: 0; }
+  body.cine .lb { height: 10vh; }
+  #caption { position: fixed; left: 6vw; bottom: 14vh; z-index: 25; max-width: 60vw; text-shadow: 0 2px 12px rgba(0,0,0,.8); opacity: 0; transition: opacity .8s, transform .8s; transform: translateY(12px); }
+  #caption.show { opacity: 1; transform: none; }
+  #caption h2 { margin: 0 0 6px; font-size: clamp(22px, 3.6vw, 54px); letter-spacing: .04em; font-weight: 800; }
+  #caption h2::before { content: ""; display: inline-block; width: 6px; height: .8em; background: var(--red); margin-right: 14px; vertical-align: -2px; }
+  #caption p { margin: 0; font-size: clamp(13px, 1.5vw, 20px); opacity: .9; max-width: 46em; line-height: 1.4; }
+  #skip { position: fixed; right: 3vw; bottom: 12vh; z-index: 26; background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.4); color: #fff; padding: 8px 16px; border-radius: 20px; cursor: pointer; font-size: 14px; }
+  #flash { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 24; transition: opacity .35s; }
+
+  /* screens */
+  .screen { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 4vh 4vw; background: radial-gradient(ellipse at center, rgba(0,0,0,.2), rgba(0,0,0,.65)); overflow-y: auto; }
+  .logo { font-size: clamp(42px, 8vw, 120px); font-weight: 900; letter-spacing: .02em; line-height: .9; text-align: center; text-shadow: 0 6px 40px rgba(0,0,0,.6); }
+  .logo span { color: var(--red); }
+  .logo small { display: block; font-size: .22em; letter-spacing: .5em; font-weight: 600; color: #ffe7c2; margin-top: 10px; }
+  .btns { display: flex; flex-direction: column; gap: 12px; margin-top: 5vh; min-width: min(360px, 86vw); }
+  button.big { background: linear-gradient(90deg, rgba(227,10,23,.92), rgba(160,0,20,.92)); border: 0; color: #fff; font-size: 20px; font-weight: 800; padding: 16px 22px; border-radius: 12px; cursor: pointer; text-align: left; letter-spacing: .03em; box-shadow: 0 8px 24px rgba(0,0,0,.35); transition: transform .15s, filter .15s; }
+  button.big.alt { background: rgba(10,20,30,.72); border: 1px solid rgba(255,255,255,.2); }
+  button.big:hover { transform: translateX(6px); filter: brightness(1.15); }
+  button.big small { display: block; font-weight: 500; font-size: 13px; opacity: .8; margin-top: 2px; }
+  .panel { background: rgba(8,14,22,.82); border: 1px solid rgba(255,255,255,.12); border-radius: 16px; padding: 22px; max-width: 1100px; width: 100%; backdrop-filter: blur(6px); }
+  .panel h3 { margin: 0 0 12px; font-size: 22px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0 18px; }
+  .card { flex: 1 1 220px; border-radius: 12px; padding: 14px; cursor: pointer; border: 2px solid transparent; background: rgba(255,255,255,.06); transition: .15s; position: relative; overflow: hidden; }
+  .card:hover { background: rgba(255,255,255,.12); }
+  .card.sel { border-color: var(--gold); background: rgba(255,212,0,.12); }
+  .card b { display: block; font-size: 16px; }
+  .card span { font-size: 12px; opacity: .75; }
+  .card i { position: absolute; right: 0; top: 0; bottom: 0; width: 8px; }
+  .chip { padding: 9px 16px; border-radius: 20px; background: rgba(255,255,255,.08); cursor: pointer; border: 1px solid rgba(255,255,255,.12); font-size: 14px; }
+  .chip.sel { background: var(--gold); color: #111; font-weight: 700; }
+  .label { font-size: 12px; text-transform: uppercase; letter-spacing: .15em; opacity: .65; margin-top: 6px; }
+  .actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 10px; flex-wrap: wrap; }
+  .actions button { min-width: 160px; text-align: center; }
+  table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .tbl th, .tbl td { padding: 6px 8px; text-align: center; border-bottom: 1px solid rgba(255,255,255,.08); }
+  .tbl td:nth-child(2), .tbl th:nth-child(2) { text-align: left; }
+  .tbl tr.me { background: rgba(0,209,209,.18); font-weight: 700; }
+  .kit { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: -2px; margin-right: 6px; border: 1px solid rgba(255,255,255,.4); }
+  #clickStart { cursor: pointer; }
+  #clickStart .pulse { margin-top: 6vh; font-size: 18px; letter-spacing: .3em; animation: pulse 1.6s infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  #loading .bar { width: min(420px, 70vw); height: 6px; background: rgba(255,255,255,.15); border-radius: 3px; margin-top: 30px; overflow: hidden; }
+  #loading .bar div { height: 100%; width: 0; background: var(--red); transition: width .3s; }
+  #loading .msg { margin-top: 12px; font-size: 13px; opacity: .7; }
+
+  /* HUD */
+  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+  #score { position: absolute; top: 16px; left: 16px; display: flex; align-items: stretch; font-weight: 800; font-size: 18px; border-radius: 8px; overflow: hidden; box-shadow: 0 6px 18px rgba(0,0,0,.4); }
+  #score > div { padding: 8px 12px; background: rgba(10,14,22,.85); display: flex; align-items: center; gap: 8px; }
+  #score .sc { background: #fff; color: #111; min-width: 64px; justify-content: center; font-size: 22px; }
+  #score .clk { background: var(--red); min-width: 74px; justify-content: center; font-variant-numeric: tabular-nums; }
+  #power { position: absolute; left: 50%; bottom: 170px; width: 220px; height: 12px; margin-left: -110px; background: rgba(0,0,0,.5); border-radius: 6px; overflow: hidden; border: 1px solid rgba(255,255,255,.4); opacity: 0; transition: opacity .15s; }
+  #power div { height: 100%; width: 0; background: linear-gradient(90deg, #2fd36b, #ffd400 60%, #ff3b30); }
+  #hint { position: absolute; left: 50%; top: 32%; transform: translateX(-50%); font-size: 30px; font-weight: 900; color: var(--gold); text-shadow: 0 0 20px rgba(255,180,0,.8), 0 3px 6px #000; opacity: 0; transition: opacity .15s; letter-spacing: .05em; }
+  #comment { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); background: rgba(10,14,22,.8); padding: 8px 18px; border-radius: 20px; font-size: 16px; opacity: 0; transition: opacity .4s; white-space: nowrap; border-left: 4px solid var(--red); }
+  #mini { position: absolute; right: 16px; top: 16px; width: 210px; height: 136px; border-radius: 6px; opacity: .92; }
+  #pname { position: absolute; font-weight: 800; font-size: 13px; padding: 2px 8px; background: rgba(0,0,0,.55); border-radius: 10px; transform: translate(-50%, -100%); white-space: nowrap; }
+  #pname.star { color: var(--gold); border: 1px solid var(--gold); }
+  #banner { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; z-index: 15; opacity: 0; }
+  #banner.show { animation: goal 3.2s forwards; }
+  #banner h1 { font-size: clamp(60px, 14vw, 220px); margin: 0; font-weight: 900; font-style: italic; color: #fff; text-shadow: 0 0 40px rgba(255,60,60,.9), 0 8px 0 #a00010; letter-spacing: -.02em; }
+  #banner p { font-size: clamp(18px, 3vw, 40px); margin: 0; font-weight: 800; background: rgba(0,0,0,.5); padding: 6px 20px; border-radius: 30px; }
+  @keyframes goal { 0% { opacity: 0; transform: scale(2.4); } 12% { opacity: 1; transform: scale(1); } 80% { opacity: 1; transform: scale(1.05); } 100% { opacity: 0; transform: scale(1.1); } }
+  #replayTag { position: absolute; right: 20px; top: 170px; background: var(--red); padding: 6px 14px; font-weight: 900; letter-spacing: .2em; border-radius: 4px; animation: pulse 1s infinite; }
+  #help { position: absolute; left: 16px; bottom: 16px; font-size: 12px; line-height: 1.6; background: rgba(0,0,0,.45); padding: 8px 12px; border-radius: 8px; opacity: .85; }
+  #help kbd { background: rgba(255,255,255,.15); padding: 0 5px; border-radius: 3px; font-family: inherit; }
+  body.touch #help { display: none; }
+  #touch { position: fixed; inset: 0; z-index: 12; pointer-events: none; }
+  #stick { position: absolute; left: 30px; bottom: 30px; width: 140px; height: 140px; border-radius: 50%; background: rgba(255,255,255,.1); border: 2px solid rgba(255,255,255,.25); pointer-events: auto; }
+  #knob { position: absolute; left: 45px; top: 45px; width: 50px; height: 50px; border-radius: 50%; background: rgba(255,255,255,.45); }
+  .tb { position: absolute; width: 70px; height: 70px; border-radius: 50%; background: rgba(0,0,0,.45); border: 2px solid rgba(255,255,255,.35); pointer-events: auto; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px; }
+  #pausebtn { position: absolute; top: 70px; left: 16px; pointer-events: auto; background: rgba(0,0,0,.5); border: 1px solid rgba(255,255,255,.3); color: #fff; border-radius: 8px; padding: 6px 10px; cursor: pointer; }
+  #toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 60; background: rgba(0,0,0,.8); padding: 10px 18px; border-radius: 10px; display: none; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }
+</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="lbTop" class="lb"></div><div id="lbBot" class="lb"></div>
+<div id="flash"></div>
+<div id="fade"></div>
+<div id="caption"><h2></h2><p></p></div>
+<button id="skip" class="hidden">Geç ⏭</button>
+
+<div id="hud" class="hidden">
+  <div id="score"><div id="tA"><i class="kit"></i><span>BYZ</span></div><div class="sc" id="scoreTxt">0 - 0</div><div id="tB"><span>ASL</span><i class="kit"></i></div><div class="clk" id="clock">00:00</div></div>
+  <button id="pausebtn">❚❚</button>
+  <canvas id="mini" width="420" height="272"></canvas>
+  <div id="power"><div></div></div>
+  <div id="hint"></div>
+  <div id="comment"></div>
+  <div id="pname"></div>
+  <div id="replayTag" class="hidden">TEKRAR</div>
+  <div id="help"><kbd>WASD</kbd>/<kbd>Oklar</kbd> hareket · <kbd>Shift</kbd> depar · <kbd>Boşluk</kbd> şut (basılı tut) / kayarak müdahale<br><kbd>E</kbd> pas / top kapma · <kbd>R</kbd> ara pas-orta · <kbd>Q</kbd> oyuncu değiştir · <kbd>T</kbd> çalım · <kbd>C</kbd> kamera · <kbd>P</kbd> duraklat · <kbd>M</kbd> ses</div>
+</div>
+<div id="banner"><h1>GOOOL!</h1><p></p></div>
+<div id="touch" class="hidden">
+  <div id="stick"><div id="knob"></div></div>
+  <div class="tb" data-a="shoot" style="right:30px;bottom:40px;width:86px;height:86px;background:rgba(227,10,23,.55)">ŞUT</div>
+  <div class="tb" data-a="pass" style="right:130px;bottom:30px">PAS</div>
+  <div class="tb" data-a="lob" style="right:40px;bottom:140px">ORTA</div>
+  <div class="tb" data-a="switch" style="right:130px;bottom:115px">DEĞİŞ</div>
+  <div class="tb" data-a="skill" style="right:210px;bottom:40px">ÇALIM</div>
+  <div class="tb" data-a="camera" style="right:16px;top:170px;width:50px;height:50px">🎥</div>
+</div>
+
+<div id="loading" class="screen"><div class="logo">İSTANBUL <span>GOL</span><small>BOĞAZ'IN YILDIZLARI</small></div><div class="bar"><div></div></div><div class="msg">Şehir inşa ediliyor…</div></div>
+<div id="clickStart" class="screen hidden"><div class="logo">İSTANBUL <span>GOL</span><small>BOĞAZ'IN YILDIZLARI</small></div><div class="pulse">BAŞLAMAK İÇİN DOKUN / TIKLA</div></div>
+
+<div id="mainMenu" class="screen hidden" style="align-items:flex-start;background:linear-gradient(90deg,rgba(0,0,0,.75),rgba(0,0,0,0) 60%)">
+  <div class="logo" style="text-align:left">İSTANBUL <span>GOL</span><small>BOĞAZ'IN YILDIZLARI</small></div>
+  <div class="btns">
+    <button class="big" data-go="quick">HIZLI MAÇ<small>Ronaldo'lu Boğaz Yıldızları · İstanbul stadyumları</small></button>
+    <button class="big alt" data-go="league">LİG MODU<small>Süper Lig · La Liga · Suudi Pro Lig · Premier Lig</small></button>
+    <button class="big alt" data-go="cup">İSTANBUL KUPASI<small>8 takımlı eleme turnuvası · Final Olimpiyat'ta</small></button>
+    <button class="big alt" data-go="intro">GİRİŞ VİDEOSU<small>İstanbul'u 3D sinematik turla keşfet</small></button>
+    <button class="big alt" data-go="settings">AYARLAR</button>
+  </div>
+</div>
+
+<div id="quickMenu" class="screen hidden">
+  <div class="panel">
+    <h3>Hızlı Maç</h3>
+    <div class="label">Stadyum</div><div class="row" id="stadiumCards"></div>
+    <div id="leagueTeamPick" class="hidden"></div>
+    <div class="label">Saat</div><div class="row" data-opt="time"><span class="chip" data-v="sunset">🌇 Gün batımı</span><span class="chip" data-v="night">🌙 Gece</span><span class="chip" data-v="day">☀️ Gündüz</span></div>
+    <div class="label">Hava</div><div class="row" data-opt="weather"><span class="chip" data-v="clear">Açık</span><span class="chip" data-v="rain">🌧 Yağmurlu (ıslak zemin)</span></div>
+    <div class="label">Devre süresi</div><div class="row" data-opt="half"><span class="chip" data-v="120">2 dk</span><span class="chip" data-v="180">3 dk</span><span class="chip" data-v="300">5 dk</span></div>
+    <div class="label">Zorluk</div><div class="row" data-opt="difficulty"><span class="chip" data-v="kolay">Kolay</span><span class="chip" data-v="normal">Normal</span><span class="chip" data-v="zor">Zor</span></div>
+    <div class="actions"><button class="big alt" data-go="back">← Geri</button><button class="big" id="startMatch">MAÇA ÇIK ▶</button></div>
+  </div>
+</div>
+
+<div id="leagueMenu" class="screen hidden">
+  <div class="panel">
+    <h3 id="leagueTitle">Lig Seç</h3>
+    <div class="row" id="leagueTabs"></div>
+    <div class="label">Takımın (Ronaldo senin takımına transfer oluyor!)</div>
+    <div class="row" id="teamCards"></div>
+    <div class="actions"><button class="big alt" data-go="back">← Geri</button><button class="big" id="startSeason">BAŞLA ▶</button></div>
+  </div>
+</div>
+
+<div id="hubMenu" class="screen hidden">
+  <div class="panel">
+    <h3 id="hubTitle"></h3>
+    <div id="hubBody"></div>
+    <div class="label">Maçın oynanacağı İstanbul stadyumu</div><div class="row" id="hubStadiums"></div>
+    <div class="actions"><button class="big alt" data-go="mainMenu">Ana Menü</button><button class="big alt" id="hubReset">Sıfırla</button><button class="big" id="hubPlay">MAÇI OYNA ▶</button></div>
+  </div>
+</div>
+
+<div id="settingsMenu" class="screen hidden">
+  <div class="panel" style="max-width:640px">
+    <h3>Ayarlar</h3>
+    <div class="label">Grafik kalitesi (yeniden yükler)</div><div class="row" data-opt="quality"><span class="chip" data-v="high">Yüksek (yansıma + çoklu gölge)</span><span class="chip" data-v="medium">Orta</span><span class="chip" data-v="low">Düşük (mobil)</span></div>
+    <div class="label">Spiker sesi</div><div class="row" data-opt="voice"><span class="chip" data-v="on">Açık</span><span class="chip" data-v="off">Kapalı</span></div>
+    <div class="actions"><button class="big alt" data-go="back">← Geri</button></div>
+  </div>
+</div>
+
+<div id="pauseMenu" class="screen hidden"><div class="logo" style="font-size:60px">DURAKLATILDI</div><div class="btns"><button class="big" id="resume">DEVAM ET</button><button class="big alt" id="quit">ANA MENÜ</button></div></div>
+<div id="halfCard" class="screen hidden" style="background:none;justify-content:flex-start;padding-top:14vh;pointer-events:none"><div class="panel" style="max-width:520px" id="halfBody"></div></div>
+<div id="resultMenu" class="screen hidden"><div class="panel" style="max-width:720px" id="resultBody"></div></div>
+<div id="toast"></div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
