@@ -9,12 +9,12 @@
 
 ## Neler var?
 - **3D İstanbul:** Boğaz, Haliç, Marmara, 15 Temmuz Şehitler Köprüsü (gece renk değiştiren LED'leriyle), Galata Kulesi, Ayasofya, Sultanahmet, Süleymaniye, Ortaköy Camii, Kız Kulesi, Çamlıca Kulesi, Dolmabahçe Sarayı, Levent gökdelenleri, vapurlar, martılar ve köprüden geçen arabalar.
-- **4 İstanbul stadyumu:** Ali Sami Yen (Seyrantepe), Şükrü Saracoğlu (Kadıköy), Dolmabahçe (Beşiktaş, Boğaz'a açık), Atatürk Olimpiyat (hilal çatısıyla).
+- **4 İstanbul stadyumu:** RAMS Park (Seyrantepe), Şükrü Saracoğlu (Kadıköy), Tüpraş Stadyumu (Beşiktaş, Boğaz'a açık), Atatürk Olimpiyat (hilal çatısıyla).
 - **Ronaldo (#7):** Kendine ait saç modeli, altın krampon ve kaptanlık bandıyla. Gol atınca meşhur "SIUUU" sevincini yapıyor.
 - **Gerçek zamanlı yansıma ve gölgeler:** Boğaz'da düzlemsel su yansıması, ışıklı tribünler, oyuncularda birden fazla projektör gölgesi, cam gökdelenlerde çevre yansıması, ıslak zemin modu ve parlama (bloom) efekti.
 - **Sinematik giriş videosu:** Köprünün altından geçen kamera, Galata'dan uçan Hezarfen Ahmed Çelebi, şehrin tanıtımı ve Ronaldo'nun sahneye çıkışı.
 - **Maç arasında şehir turu:** Devre arasında kamera İstanbul'u gezdiriyor ve tarihi yapıları tanıtıyor.
-- **Modlar:** Hızlı Maç, Lig Modu (Süper Lig, La Liga, Suudi Pro Lig, Premier Lig; puan tablosu otomatik kaydediliyor) ve İstanbul Kupası (8 takımlı eleme turnuvası).
+- **Modlar:** Hızlı Maç (Ronaldo'lu Al Nassr), Lig Modu (Süper Lig: Galatasaray, Fenerbahçe, Beşiktaş…; La Liga: Real Madrid, Barcelona…; Suudi Pro Lig: Al Nassr, Al Hilal…; Premier Lig: Manchester United, Liverpool…, La Liga, Suudi Pro Lig, Premier Lig; puan tablosu otomatik kaydediliyor) ve İstanbul Kupası (8 takımlı eleme turnuvası).
 - **Sürprizler:** Rövaşata, havadaki toplarda ağır çekim, Ronaldo'nun knuckleball şutları, gol tekrarı, tribün koreografisi, meşaleler, havai fişekler, sallanan ağlar, davul ritmi ve Türkçe spiker sesi.
 
 ## Nasıl çalıştırılır?
@@ -55,4 +55,4 @@ Dokunmatik ekranlarda sanal joystick ve butonlar otomatik olarak çıkar.
 - `src/cinematics.js`, `src/main.js` – Sinematikler, menüler ve oyun akışı
 - `src/audio.js` – Sentezlenmiş ses (seyirci, davul, düdük, spiker)
 
-Takım isimleri şehirlerden esinlenen hayali isimlerdir.
+Takımlar gerçek kulüp isimleriyle yer alıyor (logo yok). Bu, hayran yapımı ve resmî lisanslı olmayan bir oyundur. Ronaldo dışındaki oyuncu isimleri hayalidir.

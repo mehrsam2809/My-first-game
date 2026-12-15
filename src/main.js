@@ -147,7 +147,7 @@ function revealShot() {
   const st = stadiums.olimpiyat;
   const c = st.root.position;
   if (!showcase) {
-    const team = LEAGUES.superlig.teams[0];
+    const team = LEAGUES.saudi.teams[0];
     showcase = new Footballer({ kit: team.kit, number: 7, name: 'RONALDO', star: true, height: 1.87, skin: '#d2a07a', hair: '#1a120c', seed: 7 });
     showcase.holder = new THREE.Group();
     showcase.holder.add(showcase.root);
@@ -268,7 +268,7 @@ function setupMenus() {
   $('startMatch').onclick = () => {
     audio.init();
     const home = STADIUMS[settings.stadium].home;
-    const ours = LEAGUES.superlig.teams[0];
+    const ours = LEAGUES.saudi.teams[0];
     startMatch({ stadium: settings.stadium, ours: { name: ours.name, short: ours.short, kit: ours.kit }, them: { name: home.name, short: home.short, kit: { ...home.kit, gkShirt: '#f28c00' } } });
   };
   $('skip').onclick = () => director.skip();
@@ -469,6 +469,13 @@ function onMatchEvent(name, data) {
     case 'bounce': if (data > 0.3) audio.kick(data * 0.3); break;
     case 'post': audio.post(); excite = 1; break;
     case 'whistle': audio.whistle(data === 0 ? 1 : data); break;
+    case 'out': {
+      const t = { 'taç': 'TAÇ', 'korner': 'KORNER', 'aut': 'AUT' }[data.kind] || '';
+      const el = $('setLabel'); el.textContent = t; el.style.opacity = 1;
+      clearTimeout(app._lt); app._lt = setTimeout(() => el.style.opacity = 0, 2200);
+      if (data.kind === 'korner') audio.say('Korner!', { rate: 1.1 }); else if (data.kind === 'taç') audio.say('Taç.', { rate: 1.1 });
+      break;
+    }
     case 'save': excite = 0.9; audio.roar(); break;
     case 'steal': excite = Math.min(1, excite + 0.15); break;
     case 'knuckle': commentary('Knuckleball! Top havada dans ediyor!'); break;
@@ -614,9 +621,27 @@ function drawMini(m) {
   mini.fillStyle = '#fff'; mini.beginPath(); mini.arc(bx, by, 4.5, 0, 7); mini.fill();
 }
 
+let fpsAcc = 0, fpsN = 0, prLevel = 0;
+function adaptResolution(dt) {
+  fpsAcc += dt; fpsN++;
+  if (fpsAcc < 2) return;
+  const fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0;
+  const base = renderer.getPixelRatio();
+  if (fps < 38 && base > 0.75 && prLevel < 3) { prLevel++; renderer.setPixelRatio(base * 0.8); onResize(); }
+}
+
 function hud(dt) {
   const m = app.match;
   if (!m) return;
+  adaptResolution(dt);
+  if (input.isTouch) {
+    const sp = m.state === 'setpiece' && m.setTaker === m.ctrl;
+    const def = m.ball.owner && m.ball.owner.team === 1;
+    const air = !!m.aerialChance();
+    $('tbShoot').textContent = sp ? 'AT' : def ? 'KAYARAK' : air ? (m.ctrl && m.ctrl.star ? 'RÖVAŞATA' : 'KAFA') : 'ŞUT';
+    $('tbPass').textContent = sp ? 'KISA' : def ? 'TOP KAP' : 'PAS';
+    $('tbLob').textContent = sp ? 'UZUN' : 'ORTA';
+  }
   $('clock').textContent = m.gameClock();
   const pw = $('power');
   pw.style.opacity = m.charging ? 1 : 0;
@@ -642,7 +667,7 @@ let acc = 0;
 const focus = new V3();
 function loop() {
   requestAnimationFrame(loop);
-  const nowT = performance.now(); let dt = Math.min(0.05, (nowT - lastT) / 1000); lastT = nowT;
+  const nowT = performance.now(); let dt = Math.min(0.1, (nowT - lastT) / 1000); lastT = nowT;
   app.time += dt;
   if (input.pressed('mute')) { audio.muted = !audio.muted; if (audio.muted) audio.hush(); ui.toast(audio.muted ? 'Ses kapalı' : 'Ses açık'); }
   if (input.pressed('pause')) togglePause(!paused);
@@ -659,10 +684,10 @@ function loop() {
     if (app.replaying) {
       if (!m.updateReplay(dt) || input.pressed('skip') || input.pressed('shoot')) { input.pressed('shoot'); afterReplay(); }
     } else {
-      acc += simDt;
-      const h = 1 / 60;
-      let n = 0;
-      while (acc >= h && n < 5) { m.step(h); acc -= h; n++; if (n === 1) input.endFrame(); }
+      // variable sub-stepping: smooth at any refresh rate, no slow motion on slower tablets
+      const n = Math.max(1, Math.ceil(simDt / (1 / 90)));
+      const h = simDt / n;
+      for (let k = 0; k < n; k++) { m.step(h); if (k === 0) input.endFrame(); }
     }
     m.updateCamera(camera, dt, app.stadium.root.position);
     hud(dt);

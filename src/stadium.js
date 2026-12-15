@@ -3,23 +3,23 @@ import { pitchTexture, netTexture, ledTexture, seatTexture, canvasTexture, rng }
 
 export const STADIUMS = {
   seyrantepe: {
-    id: 'seyrantepe', name: 'Ali Sami Yen Spor Kompleksi', district: 'Seyrantepe, Sarıyer', capacity: '52.000',
-    home: { name: 'Aslanlar', short: 'ASL', kit: { primary: '#a8072f', secondary: '#f9b21a', pattern: 'halves', trim: '#f9b21a', number: '#ffffff', shorts: '#ffffff', socks: '#a8072f' } },
-    colors: ['#a8072f', '#f9b21a'], seat: ['#9a1530', '#f3b11c'], shape: 7, A: 60, B: 41, tiers: [[3, 30, 1.2, 13], [34, 56, 17, 37]], roofH: 46, roofIn: 12, roof: 0xf2f2f2, facade: 0xb81c33, crowdMosaic: 'ASLANLAR',
+    id: 'seyrantepe', name: 'RAMS Park', district: 'Seyrantepe, Sarıyer', capacity: '52.000',
+    home: { name: 'Galatasaray', short: 'GS', kit: { primary: '#a8072f', secondary: '#f9b21a', pattern: 'halves', trim: '#f9b21a', number: '#ffffff', shorts: '#ffffff', socks: '#a8072f' } },
+    colors: ['#a8072f', '#f9b21a'], seat: ['#9a1530', '#f3b11c'], shape: 7, A: 60, B: 41, tiers: [[3, 30, 1.2, 13], [34, 56, 17, 37]], roofH: 46, roofIn: 12, roof: 0xf2f2f2, facade: 0xb81c33, crowdMosaic: 'GALATASARAY',
   },
   kadikoy: {
     id: 'kadikoy', name: 'Şükrü Saracoğlu Stadyumu', district: 'Kadıköy', capacity: '47.000',
-    home: { name: 'Kanaryalar', short: 'KAN', kit: { primary: '#ffe000', secondary: '#0a2a6e', pattern: 'stripes', trim: '#0a2a6e', number: '#0a2a6e', shorts: '#ffffff', socks: '#0a2a6e' } },
-    colors: ['#ffe000', '#0a2a6e'], seat: ['#e9cf10', '#123a8a'], shape: 9, A: 58, B: 40, tiers: [[3, 27, 1.2, 15], [30, 50, 19, 40]], roofH: 47, roofIn: 8, roof: 0x24324a, facade: 0x173a7a, crowdMosaic: 'KADIKÖY',
+    home: { name: 'Fenerbahçe', short: 'FB', kit: { primary: '#ffe000', secondary: '#0a2a6e', pattern: 'stripes', trim: '#0a2a6e', number: '#0a2a6e', shorts: '#ffffff', socks: '#0a2a6e' } },
+    colors: ['#ffe000', '#0a2a6e'], seat: ['#e9cf10', '#123a8a'], shape: 9, A: 58, B: 40, tiers: [[3, 27, 1.2, 15], [30, 50, 19, 40]], roofH: 47, roofIn: 8, roof: 0x24324a, facade: 0x173a7a, crowdMosaic: 'FENERBAHÇE',
   },
   dolmabahce: {
-    id: 'dolmabahce', name: 'Dolmabahçe Stadyumu', district: 'Beşiktaş', capacity: '42.000',
-    home: { name: 'Kartallar', short: 'KRT', kit: { primary: '#111111', secondary: '#f4f4f4', pattern: 'stripes', trim: '#f4f4f4', number: '#ffffff', shorts: '#111111', socks: '#111111' } },
-    colors: ['#111111', '#f4f4f4'], seat: ['#1b1b1b', '#efefef'], shape: 8, A: 58, B: 40, tiers: [[3, 26, 1.2, 14], [29, 46, 17, 34]], roofH: 42, roofIn: 10, roof: 0xd0d4d8, facade: 0x222222, openEnd: true, crowdMosaic: 'KARTALLAR',
+    id: 'dolmabahce', name: 'Tüpraş Stadyumu', district: 'Beşiktaş', capacity: '42.000',
+    home: { name: 'Beşiktaş', short: 'BJK', kit: { primary: '#111111', secondary: '#f4f4f4', pattern: 'stripes', trim: '#f4f4f4', number: '#ffffff', shorts: '#111111', socks: '#111111' } },
+    colors: ['#111111', '#f4f4f4'], seat: ['#1b1b1b', '#efefef'], shape: 8, A: 58, B: 40, tiers: [[3, 26, 1.2, 14], [29, 46, 17, 34]], roofH: 42, roofIn: 10, roof: 0xd0d4d8, facade: 0x222222, openEnd: true, crowdMosaic: 'BEŞİKTAŞ',
   },
   olimpiyat: {
     id: 'olimpiyat', name: 'Atatürk Olimpiyat Stadyumu', district: 'Başakşehir', capacity: '75.000',
-    home: { name: 'Ay-Yıldız', short: 'AYY', kit: { primary: '#d60a1a', secondary: '#ffffff', pattern: 'band', trim: '#ffffff', number: '#ffffff', shorts: '#ffffff', socks: '#d60a1a' } },
+    home: { name: 'Türkiye', short: 'TÜR', kit: { primary: '#d60a1a', secondary: '#ffffff', pattern: 'band', trim: '#ffffff', number: '#ffffff', shorts: '#ffffff', socks: '#d60a1a' } },
     colors: ['#d60a1a', '#ffffff'], seat: ['#c82030', '#e8e8e8'], shape: 2.4, A: 78, B: 56, tiers: [[3, 32, 1.5, 15], [36, 66, 18, 46]], roofH: 60, roofIn: 16, roof: 0xeeeeee, facade: 0x9aa4ac, track: true, crescent: true, crowdMosaic: 'İSTANBUL',
   },
 };
@@ -448,8 +448,11 @@ export class Stadium {
     g.fillStyle = st.colors[0]; g.fillRect(0, 0, 400, 40);
     for (let i = 0; i < 20; i++) { if (i % 2) { g.fillStyle = st.colors[1]; g.fillRect(i * 20, 0, 20, 40); } }
     void gr;
-    g.fillStyle = st.colors[0]; g.fillRect(100, 0, 200, 40);
-    g.fillStyle = st.colors[1]; g.font = 'bold 34px Arial Black, Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = st.colors[0]; g.fillRect(50, 0, 300, 40);
+    g.font = 'bold 34px Arial Black, Arial';
+    const tw = g.measureText(st.crowdMosaic).width;
+    if (tw > 280) g.font = `bold ${Math.floor(34 * 280 / tw)}px Arial Black, Arial`;
+    g.fillStyle = st.colors[1]; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText(st.crowdMosaic, 200, 22);
     const md = g.getImageData(0, 0, 400, 40).data;
     const homeC = [new THREE.Color(st.colors[0]), new THREE.Color(st.colors[1])];

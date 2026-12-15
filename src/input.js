@@ -21,7 +21,7 @@ export class Input {
     window.addEventListener('blur', () => this.down.clear());
     this.setupTouch();
   }
-  held(a) { return this.down.has(a); }
+  held(a) { return this.down.has(a) || (a === 'sprint' && !!this.stickSprint); }
   pressed(a) { if (this.hit.has(a)) { this.hit.delete(a); return true; } return false; }
   peek(a) { return this.hit.has(a); }
   endFrame() { this.hit.clear(); }
@@ -40,24 +40,50 @@ export class Input {
     if (!pad) return;
     if (!isTouch) { pad.style.display = 'none'; return; }
     document.body.classList.add('touch');
+    this.isTouch = true;
+    const zone = document.getElementById('stickZone');
     const stick = document.getElementById('stick'), knob = document.getElementById('knob');
+    const R = 80; // joystick travel in px
     let id = null, cx = 0, cy = 0;
-    stick.addEventListener('touchstart', (e) => { const t = e.changedTouches[0]; id = t.identifier; const r = stick.getBoundingClientRect(); cx = r.left + r.width / 2; cy = r.top + r.height / 2; e.preventDefault(); }, { passive: false });
+    const place = (x, y) => {
+      const r = stick.offsetWidth / 2;
+      stick.style.left = (x - r) + 'px'; stick.style.top = (y - r) + 'px'; stick.style.bottom = 'auto';
+    };
+    zone.addEventListener('touchstart', (e) => {
+      if (id !== null) return;
+      const t = e.changedTouches[0];
+      id = t.identifier; cx = t.clientX; cy = t.clientY;
+      place(cx, cy); stick.classList.add('on');
+      e.preventDefault();
+    }, { passive: false });
     window.addEventListener('touchmove', (e) => {
       for (const t of e.changedTouches) if (t.identifier === id) {
-        let dx = (t.clientX - cx) / 50, dy = (t.clientY - cy) / 50;
-        const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; }
-        this.stick.x = dx; this.stick.y = -dy;
-        knob.style.transform = `translate(${dx * 40}px, ${dy * 40}px)`;
-        if (l > 0.95) this.down.add('sprint'); else this.down.delete('sprint');
+        let dx = (t.clientX - cx) / R, dy = (t.clientY - cy) / R;
+        const l = Math.hypot(dx, dy);
+        if (l > 1) {
+          // let the stick follow the finger so it never "runs out"
+          cx += (dx / l) * (l - 1) * R; cy += (dy / l) * (l - 1) * R; place(cx, cy);
+          dx /= l; dy /= l;
+        }
+        const dz = Math.hypot(dx, dy) < 0.12 ? 0 : 1; // small dead zone
+        this.stick.x = dx * dz; this.stick.y = -dy * dz;
+        knob.style.transform = `translate(${dx * 60}px, ${dy * 60}px)`;
+        this.stickSprint = l > 1.15;
       }
     }, { passive: true });
-    const end = (e) => { for (const t of e.changedTouches) if (t.identifier === id) { id = null; this.stick.x = this.stick.y = 0; knob.style.transform = ''; this.down.delete('sprint'); } };
+    const end = (e) => {
+      for (const t of e.changedTouches) if (t.identifier === id) {
+        id = null; this.stick.x = this.stick.y = 0; knob.style.transform = ''; this.stickSprint = false;
+        stick.classList.remove('on');
+      }
+    };
     window.addEventListener('touchend', end); window.addEventListener('touchcancel', end);
     for (const b of document.querySelectorAll('#touch [data-a]')) {
       const a = b.dataset.a;
-      b.addEventListener('touchstart', (e) => { e.preventDefault(); this.hit.add(a); this.down.add(a); }, { passive: false });
-      b.addEventListener('touchend', (e) => { e.preventDefault(); this.down.delete(a); }, { passive: false });
+      b.addEventListener('touchstart', (e) => { e.preventDefault(); this.hit.add(a); this.down.add(a); b.classList.add('down'); }, { passive: false });
+      const up = (e) => { e.preventDefault(); this.down.delete(a); b.classList.remove('down'); };
+      b.addEventListener('touchend', up, { passive: false });
+      b.addEventListener('touchcancel', up, { passive: false });
     }
   }
 }

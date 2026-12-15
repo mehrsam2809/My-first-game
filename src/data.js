@@ -1,49 +1,49 @@
-// Leagues and teams. Club names are fictional, city-based tributes.
+// Leagues and teams (real club names, unofficial fan game; player names are fictional except Ronaldo).
 const K = (primary, secondary, pattern, extra = {}) => ({ primary, secondary, pattern, trim: secondary, number: '#ffffff', shorts: '#ffffff', socks: primary, gkShirt: '#2fbf4a', ...extra });
 
 export const LEAGUES = {
   superlig: {
     name: 'Süper Lig', flag: '🇹🇷',
     teams: [
-      { name: 'Boğaz Yıldızları', short: 'BYZ', kit: K('#00a7a7', '#ffffff', 'sash', { shorts: '#0b2a3a' }) },
-      { name: 'Aslanlar', short: 'ASL', kit: K('#a8072f', '#f9b21a', 'halves', { socks: '#a8072f' }) },
-      { name: 'Kanaryalar', short: 'KAN', kit: K('#ffe000', '#0a2a6e', 'stripes', { number: '#0a2a6e', socks: '#0a2a6e' }) },
-      { name: 'Kartallar', short: 'KRT', kit: K('#111111', '#f4f4f4', 'stripes', { shorts: '#111111' }) },
-      { name: 'Karadeniz Fırtınası', short: 'KDF', kit: K('#7a1530', '#5ab4e5', 'band') },
-      { name: 'Bursa Timsahları', short: 'BRS', kit: K('#0f8a3a', '#ffffff', 'stripes') },
+      { name: 'Galatasaray', short: 'GS', kit: K('#a90432', '#fdb912', 'halves', { socks: '#a90432' }) },
+      { name: 'Fenerbahçe', short: 'FB', kit: K('#ffed00', '#002d72', 'stripes', { number: '#002d72', socks: '#002d72' }) },
+      { name: 'Beşiktaş', short: 'BJK', kit: K('#111111', '#f4f4f4', 'stripes', { shorts: '#111111' }) },
+      { name: 'Trabzonspor', short: 'TS', kit: K('#7a1530', '#5ab4e5', 'band') },
+      { name: 'Başakşehir', short: 'İBFK', kit: K('#f26522', '#19284b', 'solid', { shorts: '#19284b' }) },
+      { name: 'Göztepe', short: 'GÖZ', kit: K('#ffd200', '#d71920', 'halves', { number: '#d71920', shorts: '#d71920' }) },
     ],
   },
   laliga: {
     name: 'La Liga', flag: '🇪🇸',
     teams: [
-      { name: 'Madrid Blancos', short: 'MAD', kit: K('#f6f6f6', '#c9a227', 'solid', { number: '#c9a227', shorts: '#f6f6f6', socks: '#f6f6f6' }) },
-      { name: 'Barcelona Azulgrana', short: 'BAR', kit: K('#a50044', '#004d98', 'stripes') },
-      { name: 'Madrid Rojiblancos', short: 'ATM', kit: K('#cb3524', '#ffffff', 'stripes', { shorts: '#1c2c5b' }) },
+      { name: 'Real Madrid', short: 'RMA', kit: K('#f6f6f6', '#c9a227', 'solid', { number: '#c9a227', shorts: '#f6f6f6', socks: '#f6f6f6' }) },
+      { name: 'Barcelona', short: 'BAR', kit: K('#a50044', '#004d98', 'stripes') },
+      { name: 'Atlético Madrid', short: 'ATM', kit: K('#cb3524', '#ffffff', 'stripes', { shorts: '#1c2c5b' }) },
       { name: 'Sevilla', short: 'SEV', kit: K('#ffffff', '#d7001e', 'band', { number: '#d7001e' }) },
-      { name: 'Valencia', short: 'VAL', kit: K('#ffffff', '#111111', 'solid', { number: '#111', shorts: '#111111' }) },
-      { name: 'Bilbao Leones', short: 'BIL', kit: K('#e30613', '#ffffff', 'stripes', { shorts: '#111111' }) },
+      { name: 'Real Betis', short: 'BET', kit: K('#00954c', '#ffffff', 'stripes', { shorts: '#00954c' }) },
+      { name: 'Athletic Bilbao', short: 'ATH', kit: K('#e30613', '#ffffff', 'stripes', { shorts: '#111111' }) },
     ],
   },
   saudi: {
     name: 'Suudi Pro Lig', flag: '🇸🇦',
     teams: [
-      { name: 'Riyad Şövalyeleri', short: 'RYS', kit: K('#f7d117', '#1e3c8c', 'solid', { number: '#1e3c8c', shorts: '#1e3c8c' }) },
-      { name: 'Riyad Mavileri', short: 'RYM', kit: K('#0f4bb4', '#ffffff', 'solid') },
-      { name: 'Cidde Kaplanları', short: 'CDK', kit: K('#f2c300', '#111111', 'stripes', { number: '#111', shorts: '#111111' }) },
-      { name: 'Cidde Yeşilleri', short: 'CDY', kit: K('#0a7a3a', '#ffffff', 'band') },
-      { name: 'Dammam Körfez', short: 'DAM', kit: K('#1a8a5a', '#f2f2f2', 'hoops') },
-      { name: 'Mekke Bordo', short: 'MEK', kit: K('#7a0f1e', '#f2d27a', 'solid') },
+      { name: 'Al Nassr', short: 'NAS', kit: K('#fcd116', '#1b3c8c', 'solid', { number: '#1b3c8c', shorts: '#1b3c8c', socks: '#fcd116' }) },
+      { name: 'Al Hilal', short: 'HIL', kit: K('#1f4aa8', '#ffffff', 'solid') },
+      { name: 'Al Ittihad', short: 'ITT', kit: K('#f2c300', '#111111', 'stripes', { number: '#111', shorts: '#111111' }) },
+      { name: 'Al Ahli', short: 'AHL', kit: K('#00843d', '#ffffff', 'band') },
+      { name: 'Al Ettifaq', short: 'ETT', kit: K('#0a7a3a', '#d71920', 'hoops') },
+      { name: 'Al Shabab', short: 'SHA', kit: K('#ffffff', '#111111', 'band', { number: '#111111' }) },
     ],
   },
   premier: {
     name: 'Premier Lig', flag: '🏴',
     teams: [
-      { name: 'Manchester Kırmızıları', short: 'MNK', kit: K('#da020e', '#ffffff', 'solid', { shorts: '#ffffff', socks: '#111111' }) },
-      { name: 'Manchester Mavileri', short: 'MNM', kit: K('#6cabdd', '#1c2c5b', 'solid', { shorts: '#ffffff' }) },
-      { name: 'Liverpool Kızılları', short: 'LIV', kit: K('#c8102e', '#f6eb61', 'solid', { shorts: '#c8102e' }) },
-      { name: 'Londra Topçuları', short: 'LON', kit: K('#ef0107', '#ffffff', 'band', { shorts: '#ffffff' }) },
-      { name: 'Londra Mavileri', short: 'LMV', kit: K('#034694', '#ffffff', 'solid', { shorts: '#034694' }) },
-      { name: 'Newcastle Saksağanları', short: 'NEW', kit: K('#111111', '#ffffff', 'stripes', { shorts: '#111111' }) },
+      { name: 'Manchester United', short: 'MUN', kit: K('#da020e', '#ffffff', 'solid', { shorts: '#ffffff', socks: '#111111' }) },
+      { name: 'Manchester City', short: 'MCI', kit: K('#6cabdd', '#1c2c5b', 'solid', { shorts: '#ffffff' }) },
+      { name: 'Liverpool', short: 'LIV', kit: K('#c8102e', '#f6eb61', 'solid', { shorts: '#c8102e' }) },
+      { name: 'Arsenal', short: 'ARS', kit: K('#ef0107', '#ffffff', 'band', { shorts: '#ffffff' }) },
+      { name: 'Chelsea', short: 'CHE', kit: K('#034694', '#ffffff', 'solid', { shorts: '#034694' }) },
+      { name: 'Newcastle United', short: 'NEW', kit: K('#111111', '#ffffff', 'stripes', { shorts: '#111111' }) },
     ],
   },
 };
