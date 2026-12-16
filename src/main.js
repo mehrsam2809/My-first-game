@@ -20,7 +20,9 @@ const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 
 // ---------------- settings ----------------
-const settings = Object.assign({ quality: 'high', voice: 'on', time: 'sunset', weather: 'clear', half: '180', difficulty: 'normal', stadium: 'kadikoy' }, JSON.parse(localStorage.getItem('istanbul-gol-settings') || '{}'));
+const touchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+// tablets/phones start on medium quality (no extra shadow maps, lighter resolution); high stays one tap away in Settings
+const settings = Object.assign({ quality: touchDevice ? 'medium' : 'high', voice: 'on', time: 'sunset', weather: 'clear', half: '180', difficulty: 'normal', stadium: 'kadikoy' }, JSON.parse(localStorage.getItem('istanbul-gol-settings') || '{}'));
 if (params.get('q')) settings.quality = params.get('q');
 const saveSettings = () => localStorage.setItem('istanbul-gol-settings', JSON.stringify(settings));
 const Q = settings.quality;
@@ -60,6 +62,7 @@ function onResize() {
   composer.setSize(innerWidth, innerHeight);
 }
 addEventListener('resize', onResize);
+addEventListener('orientationchange', () => setTimeout(onResize, 250));
 
 // ---------------- UI helpers ----------------
 const ui = {
@@ -281,6 +284,7 @@ function setupMenus() {
   $('resume').onclick = () => togglePause(false);
   $('quit').onclick = () => { togglePause(false); endMatchToMenu(); };
   $('pausebtn').onclick = () => togglePause(true);
+  $('fsbtn').onclick = () => toggleFullscreen();
   $('startSeason').onclick = () => {
     if (app.modeKind === 'league') { app.season = newSeason(app.pick.league, app.pick.team); saveSeason(app.season); }
     else { app.cup = newCup(); app.cup.my = { leagueId: app.pick.league, i: app.pick.team }; app.cup.done = false; }
@@ -432,6 +436,26 @@ function togglePause(on) {
   paused = on;
   $('pauseMenu').classList.toggle('hidden', !on);
 }
+// leaving the app on a tablet (home button, notification, lock) pauses the match instead of letting the clock run
+document.addEventListener('visibilitychange', () => { if (document.hidden && app.mode === 'match' && !paused) togglePause(true); });
+
+// ---------------- full screen (tablets) ----------------
+const fsEl = document.documentElement;
+const fsOn = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+const fsAvail = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+function enterFullscreen() {
+  if (!fsAvail || fsOn()) return;
+  try {
+    const r = fsEl.requestFullscreen ? fsEl.requestFullscreen({ navigationUI: 'hide' }) : fsEl.webkitRequestFullscreen && fsEl.webkitRequestFullscreen();
+    if (r && r.then) r.then(() => { try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}); } catch (_) {} }).catch(() => {});
+  } catch (_) {}
+}
+function toggleFullscreen() {
+  if (fsOn()) { try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (_) {} }
+  else enterFullscreen();
+}
+if (fsAvail) document.body.classList.add('canfs');
+for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => setTimeout(onResize, 50));
 
 function updateScore() {
   const m = app.match; if (!m) return;
@@ -679,7 +703,8 @@ function hud(dt) {
   if (m.ctrl && !m.replayMode && m.state !== 'goal') {
     const p = worldOf(m.ctrl.pos).add(new V3(0, 2.6, 0)).project(camera);
     pn.style.display = p.z < 1 ? 'block' : 'none';
-    pn.style.left = ((p.x + 1) / 2 * innerWidth) + 'px'; pn.style.top = ((1 - p.y) / 2 * innerHeight) + 'px';
+    const hr = $('hud').getBoundingClientRect(); // HUD sits inside the safe area on notched/rounded screens
+    pn.style.left = ((p.x + 1) / 2 * innerWidth - hr.left) + 'px'; pn.style.top = ((1 - p.y) / 2 * innerHeight - hr.top) + 'px';
     pn.textContent = `${m.ctrl.num} ${m.ctrl.name}`;
     pn.className = m.ctrl.star ? 'star' : '';
   } else pn.style.display = 'none';
@@ -779,6 +804,7 @@ function loop() {
   loop();
   const begin = () => {
     $('clickStart').removeEventListener('click', begin);
+    if (touchDevice) enterFullscreen();
     removeEventListener('keydown', begin);
     audio.init();
     if (params.has('nointro')) { menuStack = ['mainMenu']; ui.show('mainMenu'); return; }

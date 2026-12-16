@@ -41,6 +41,12 @@ export class Input {
     if (!isTouch) { pad.style.display = 'none'; return; }
     document.body.classList.add('touch');
     this.isTouch = true;
+    // outside menus and buttons, no touch may start a browser scroll/zoom gesture (it would swallow the joystick's moves)
+    document.addEventListener('touchstart', (e) => {
+      if (!e.cancelable || !(e.target instanceof Element)) return;
+      if (e.target.closest('.screen, button, input, a, #skip')) return;
+      e.preventDefault();
+    }, { passive: false });
     const zone = document.getElementById('stickZone');
     const stick = document.getElementById('stick'), knob = document.getElementById('knob');
     let id = null, cx = 0, cy = 0, R = 110;

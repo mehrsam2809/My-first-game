@@ -2,7 +2,10 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>İstanbul Gol — Boğaz'ın Yıldızları</title>
 <meta name="claude:search" content="A 3D football game set in a stylised Istanbul with the Bosphorus, its bridge, mosques and four stadiums. Play quick matches, league seasons or a knockout cup, with cinematic city fly-throughs, reflections, shadows, replays and goal celebrations. Arcade soccer with keyboard or touch controls.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚽</text></svg>">
@@ -13,7 +16,7 @@
   canvas#gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
   .hidden { display: none !important; }
   #fade { position: fixed; inset: 0; background: #000; pointer-events: none; opacity: 1; transition: opacity .5s; z-index: 50; }
-  .lb { position: fixed; left: 0; right: 0; height: 0; background: #000; z-index: 20; transition: height .8s cubic-bezier(.6,0,.2,1); }
+  .lb { pointer-events: none; touch-action: none; position: fixed; left: 0; right: 0; height: 0; background: #000; z-index: 20; transition: height .8s cubic-bezier(.6,0,.2,1); }
   #lbTop { top: 0; } #lbBot { bottom: 0; }
   body.cine .lb { height: 10vh; }
   #caption { position: fixed; left: 6vw; bottom: 14vh; z-index: 25; max-width: 60vw; text-shadow: 0 2px 12px rgba(0,0,0,.8); opacity: 0; transition: opacity .8s, transform .8s; transform: translateY(12px); }
@@ -25,20 +28,23 @@
   #flash { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 24; transition: opacity .35s; }
 
   /* screens */
-  .screen { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 4vh 4vw; background: radial-gradient(ellipse at center, rgba(0,0,0,.2), rgba(0,0,0,.65)); overflow-y: auto; }
+  .screen { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: max(4vh, env(safe-area-inset-top)) max(4vw, env(safe-area-inset-right)) max(4vh, env(safe-area-inset-bottom)) max(4vw, env(safe-area-inset-left)); background: radial-gradient(ellipse at center, rgba(0,0,0,.2), rgba(0,0,0,.65)); overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
+  /* centred when it fits, scrollable from the top when it doesn't (tablet portrait, long team lists) */
+  .screen:not(#halfCard) > :first-child { margin-top: auto; }
+  .screen:not(#halfCard) > :last-child { margin-bottom: auto; }
   .logo { font-size: clamp(42px, 8vw, 120px); font-weight: 900; letter-spacing: .02em; line-height: .9; text-align: center; text-shadow: 0 6px 40px rgba(0,0,0,.6); }
   .logo span { color: var(--red); }
   .logo small { display: block; font-size: .22em; letter-spacing: .5em; font-weight: 600; color: #ffe7c2; margin-top: 10px; }
   .btns { display: flex; flex-direction: column; gap: 12px; margin-top: 5vh; min-width: min(360px, 86vw); }
   button.big { background: linear-gradient(90deg, rgba(227,10,23,.92), rgba(160,0,20,.92)); border: 0; color: #fff; font-size: 20px; font-weight: 800; padding: 16px 22px; border-radius: 12px; cursor: pointer; text-align: left; letter-spacing: .03em; box-shadow: 0 8px 24px rgba(0,0,0,.35); transition: transform .15s, filter .15s; }
   button.big.alt { background: rgba(10,20,30,.72); border: 1px solid rgba(255,255,255,.2); }
-  button.big:hover { transform: translateX(6px); filter: brightness(1.15); }
+  @media (hover: hover) { button.big:hover { transform: translateX(6px); filter: brightness(1.15); } .card:hover { background: rgba(255,255,255,.12); } }
+  button.big:active { filter: brightness(1.2); }
   button.big small { display: block; font-weight: 500; font-size: 13px; opacity: .8; margin-top: 2px; }
   .panel { background: rgba(8,14,22,.82); border: 1px solid rgba(255,255,255,.12); border-radius: 16px; padding: 22px; max-width: 1100px; width: 100%; backdrop-filter: blur(6px); }
   .panel h3 { margin: 0 0 12px; font-size: 22px; }
   .row { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0 18px; }
   .card { flex: 1 1 220px; border-radius: 12px; padding: 14px; cursor: pointer; border: 2px solid transparent; background: rgba(255,255,255,.06); transition: .15s; position: relative; overflow: hidden; }
-  .card:hover { background: rgba(255,255,255,.12); }
   .card.sel { border-color: var(--gold); background: rgba(255,212,0,.12); }
   .card b { display: block; font-size: 16px; }
   .card span { font-size: 12px; opacity: .75; }
@@ -62,7 +68,7 @@
   #loading .msg { margin-top: 12px; font-size: 13px; opacity: .7; }
 
   /* HUD */
-  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+  #hud { position: fixed; top: env(safe-area-inset-top); right: env(safe-area-inset-right); bottom: env(safe-area-inset-bottom); left: env(safe-area-inset-left); pointer-events: none; z-index: 10; }
   #score { position: absolute; top: 16px; left: 16px; display: flex; align-items: stretch; font-weight: 800; font-size: 18px; border-radius: 8px; overflow: hidden; box-shadow: 0 6px 18px rgba(0,0,0,.4); }
   #score > div { padding: 8px 12px; background: rgba(10,14,22,.85); display: flex; align-items: center; gap: 8px; }
   #score .sc { background: #fff; color: #111; min-width: 64px; justify-content: center; font-size: 22px; }
@@ -83,7 +89,8 @@
   #help { position: absolute; left: 16px; bottom: 16px; font-size: 12px; line-height: 1.6; background: rgba(0,0,0,.45); padding: 8px 12px; border-radius: 8px; opacity: .85; }
   #help kbd { background: rgba(255,255,255,.15); padding: 0 5px; border-radius: 3px; font-family: inherit; }
   body.touch #help { display: none; }
-  #touch { position: fixed; inset: 0; z-index: 12; pointer-events: none; }
+  #touch { position: fixed; top: env(safe-area-inset-top); right: env(safe-area-inset-right); bottom: env(safe-area-inset-bottom); left: env(safe-area-inset-left); z-index: 12; pointer-events: none; touch-action: none; }
+  canvas#gl, #hud, #touch * { touch-action: none; }
   #touch { --stk: clamp(240px, 38vmin, 330px); }
   /* fixed joystick: never moves; the touch area is a bit larger than the ring so the thumb can't miss it */
   #stickZone { touch-action: none; position: absolute; left: 0; bottom: 0; width: calc(var(--stk) + 110px); height: calc(var(--stk) + 110px); pointer-events: auto; }
@@ -98,7 +105,15 @@
   body.touch #comment { bottom: 280px; }
   body.touch #mini { width: 170px; height: 110px; }
   #pausebtn { position: absolute; top: 70px; left: 16px; pointer-events: auto; background: rgba(0,0,0,.5); border: 1px solid rgba(255,255,255,.3); color: #fff; border-radius: 8px; padding: 6px 10px; cursor: pointer; }
-  #toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 60; background: rgba(0,0,0,.8); padding: 10px 18px; border-radius: 10px; display: none; }
+  #fsbtn { position: absolute; top: 70px; left: 74px; pointer-events: auto; background: rgba(0,0,0,.5); border: 1px solid rgba(255,255,255,.3); color: #fff; border-radius: 8px; padding: 6px 10px; cursor: pointer; display: none; }
+  body.touch #pausebtn, body.touch #fsbtn { width: 56px; height: 56px; font-size: 20px; padding: 0; border-radius: 12px; }
+  body.touch #fsbtn { left: 84px; }
+  body.touch.canfs #fsbtn { display: block; }
+  body.touch #skip { padding: 14px 26px; font-size: 18px; border-radius: 28px; }
+  body.touch .chip { padding: 12px 18px; font-size: 15px; }
+  #rotateHint { display: none; position: fixed; left: 50%; top: 140px; transform: translateX(-50%); z-index: 14; pointer-events: none; background: rgba(0,0,0,.7); padding: 10px 18px; border-radius: 12px; font-weight: 700; font-size: 16px; align-items: center; gap: 10px; white-space: nowrap; }
+  @media (orientation: portrait) { body.touch #touch:not(.hidden) ~ #rotateHint { display: flex; } }
+  #toast { position: fixed; top: calc(20px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 60; background: rgba(0,0,0,.8); padding: 10px 18px; border-radius: 10px; display: none; }
 </style>
 <script type="importmap">
 { "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }
@@ -115,6 +130,7 @@
 <div id="hud" class="hidden">
   <div id="score"><div id="tA"><i class="kit"></i><span>BYZ</span></div><div class="sc" id="scoreTxt">0 - 0</div><div id="tB"><span>ASL</span><i class="kit"></i></div><div class="clk" id="clock">00:00</div></div>
   <button id="pausebtn">❚❚</button>
+  <button id="fsbtn" aria-label="Tam ekran">⛶</button>
   <canvas id="mini" width="420" height="272"></canvas>
   <div id="power"><div></div></div>
   <div id="hint"></div>
@@ -136,6 +152,8 @@
   <div class="tb" data-a="skill" style="right:300px;bottom:126px;width:80px;height:80px">ÇALIM</div>
   <div class="tb" data-a="camera" style="right:16px;top:150px;width:60px;height:60px;font-size:22px">🎥</div>
 </div>
+
+<div id="rotateHint">📱↻ Daha rahat oynamak için tableti yan çevir</div>
 
 <div id="loading" class="screen"><div class="logo">İSTANBUL <span>GOL</span><small>BOĞAZ'IN YILDIZLARI</small></div><div class="bar"><div></div></div><div class="msg">Şehir inşa ediliyor…</div></div>
 <div id="clickStart" class="screen hidden"><div class="logo">İSTANBUL <span>GOL</span><small>BOĞAZ'IN YILDIZLARI</small></div><div class="pulse">BAŞLAMAK İÇİN DOKUN / TIKLA</div></div>
