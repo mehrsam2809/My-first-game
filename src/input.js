@@ -44,14 +44,13 @@ export class Input {
     const zone = document.getElementById('stickZone');
     const stick = document.getElementById('stick'), knob = document.getElementById('knob');
     let id = null, cx = 0, cy = 0, R = 110;
-    // Fixed joystick: the ring stays where it is, only the white knob follows the thumb (clamped to the ring)
-    const grab = (x, y, pid) => {
-      id = pid;
+    // Fixed joystick: the ring stays where it is, only the white knob follows the thumb (clamped to the ring).
+    // Touch events (not pointer events) are used here: on Android Chrome they are the most reliable for games.
+    let ring = null;
+    const measure = () => {
       const r = stick.getBoundingClientRect();
-      cx = r.left + r.width / 2; cy = r.top + r.height / 2;
-      R = r.width / 2 * 0.62;
-      stick.classList.add('on');
-      move(x, y);
+      ring = { x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.width / 2 };
+      cx = ring.x; cy = ring.y; R = ring.r * 0.62;
     };
     const move = (x, y) => {
       let dx = (x - cx) / R, dy = (y - cy) / R;
@@ -66,23 +65,43 @@ export class Input {
       id = null; this.stick.x = this.stick.y = 0; knob.style.transform = ''; this.stickSprint = false;
       stick.classList.remove('on');
     };
-    zone.addEventListener('pointerdown', (e) => {
+    // is this touch plausibly a thumb aimed at the stick (and not the palm resting on the screen edge)?
+    const aimed = (t) => {
+      const d = Math.hypot(t.clientX - ring.x, t.clientY - ring.y);
+      if (d <= ring.r * 1.25) return true;
+      const nearEdge = t.clientX < 24 || t.clientY > innerHeight - 24;
+      return !nearEdge;
+    };
+    const find = (list) => { for (const t of list) if (t.identifier === id) return t; return null; };
+    zone.addEventListener('touchstart', (e) => {
       e.preventDefault();
-      if (id !== null && id !== e.pointerId) { try { zone.releasePointerCapture(id); } catch (_) {} }
-      try { zone.setPointerCapture(e.pointerId); } catch (_) {}
-      grab(e.clientX, e.clientY, e.pointerId);
-    });
-    zone.addEventListener('pointermove', (e) => {
-      if (e.pointerId !== id) return;
-      e.preventDefault();
-      // use every coalesced sample so fast thumbs feel glued to the knob
-      const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
-      const last = evs.length ? evs[evs.length - 1] : e;
-      move(last.clientX, last.clientY);
-    });
-    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) zone.addEventListener(ev, (e) => { if (e.pointerId === id) release(); });
-    zone.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
-    zone.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+      measure();
+      // keep the thumb that already holds the stick; a palm or second finger must not steal it
+      if (id !== null && find(e.touches)) return;
+      let best = null, bd = 1e9;
+      for (const t of e.changedTouches) {
+        if (!aimed(t)) continue;
+        const d = Math.hypot(t.clientX - ring.x, t.clientY - ring.y);
+        if (d < bd) { bd = d; best = t; }
+      }
+      if (!best) return;
+      id = best.identifier;
+      stick.classList.add('on');
+      move(best.clientX, best.clientY);
+    }, { passive: false });
+    const onMove = (e) => {
+      if (id === null) return;
+      const t = find(e.changedTouches) || find(e.touches);
+      if (!t) return;
+      if (e.cancelable) e.preventDefault();
+      move(t.clientX, t.clientY);
+    };
+    zone.addEventListener('touchmove', onMove, { passive: false });
+    window.addEventListener('touchmove', onMove, { passive: false });
+    const onEnd = (e) => { if (id !== null && !find(e.touches)) release(); };
+    window.addEventListener('touchend', onEnd);
+    window.addEventListener('touchcancel', onEnd);
+    addEventListener('resize', () => { if (id === null) measure(); });
     zone.addEventListener('contextmenu', (e) => e.preventDefault());
     for (const b of document.querySelectorAll('#touch [data-a]')) {
       const a = b.dataset.a;
