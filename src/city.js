@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Water } from 'three/addons/objects/Water.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { waterNormals, rng } from './textures.js';
 import { cx, hw, westShore, eastShore, landDist, height, isReserved, places, fbm } from './geo.js';
 
@@ -64,6 +64,33 @@ function addWindowShader(mat, litFrac = 0.4, cell = [3.4, 3.2], detail = false) 
   return mat;
 }
 
+// Split an InstancedMesh into spatial grid chunks. One InstancedMesh spanning the whole city has one huge bounding
+// sphere, so every building/tree was drawn in every pass (also the sun shadow pass of a match, whose frustum is just
+// the stadium). Chunks let three's frustum culling skip what is off screen or outside the shadow frustum.
+const CHUNK = 2400;
+function chunkInstances(im, cell) {
+  const groups = new Map();
+  const m4 = new THREE.Matrix4(), c = new THREE.Color();
+  for (let i = 0; i < im.count; i++) {
+    im.getMatrixAt(i, m4);
+    const k = Math.floor(m4.elements[12] / cell) + ',' + Math.floor(m4.elements[14] / cell);
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(i);
+  }
+  const out = [];
+  for (const ids of groups.values()) {
+    const ch = new THREE.InstancedMesh(im.geometry, im.material, ids.length);
+    ids.forEach((id, j) => {
+      im.getMatrixAt(id, m4); ch.setMatrixAt(j, m4);
+      if (im.instanceColor) { im.getColorAt(id, c); ch.setColorAt(j, c); }
+    });
+    ch.castShadow = im.castShadow; ch.receiveShadow = im.receiveShadow;
+    ch.computeBoundingSphere();
+    out.push(ch);
+  }
+  return out;
+}
+
 function colorGeo(geo, color) {
   geo = geo.index ? geo.toNonIndexed() : geo;
   const c = new THREE.Color(color);
@@ -111,13 +138,13 @@ export class City {
   }
 
   buildTerrain() {
-    const S = 17000, N = this.quality === 'low' ? 300 : 460;
+    const S = 17000, N = this.quality === 'low' ? 260 : this.quality === 'medium' ? 360 : 460;
     const geo = new THREE.PlaneGeometry(S, S, N, N);
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position;
     const col = new Float32Array(pos.count * 3);
     const c = new THREE.Color();
-    const sand = new THREE.Color(0xb9a27c), green = new THREE.Color(0x4b6b33), dark = new THREE.Color(0x2f4a26), urban = new THREE.Color(0x9a8b78), roof = new THREE.Color(0x9c5a43), seabed = new THREE.Color(0x1c3a3a);
+    const sand = new THREE.Color(0xa99b82), green = new THREE.Color(0x56733c), dark = new THREE.Color(0x35512a), urban = new THREE.Color(0x8b8780), roof = new THREE.Color(0x857062), seabed = new THREE.Color(0x1c3a3a);
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i), z = pos.getZ(i);
       const h = height(x, z);
@@ -128,7 +155,8 @@ export class City {
       else {
         const n = fbm(x * 0.004, z * 0.004);
         const urb = Math.exp(-Math.max(0, d) / 2200) * 1.3 - (h > 120 ? 0.5 : 0);
-        c.copy(n > 0.55 ? dark : green).lerp(n > 0.62 ? roof : urban, THREE.MathUtils.clamp(urb + (n - 0.5), 0, 0.92));
+        c.copy(n > 0.55 ? dark : green).lerp(n > 0.66 ? roof : urban, THREE.MathUtils.clamp(urb + (n - 0.5), 0, 0.85));
+        c.multiplyScalar(0.92 + fbm(x * 0.008 + 7.1, z * 0.008) * 0.16); // street-scale mottling so the ground is not one flat tint
       }
       col.set([c.r, c.g, c.b], i * 3);
     }
@@ -151,10 +179,16 @@ export class City {
       sunDirection: new V3(0, 1, 0),
       sunColor: 0xffffff,
       waterColor: 0x0a3442,
-      distortionScale: 2.6,
+      distortionScale: 4.5,
       fog: true,
     });
     this.water.material.uniforms.size.value = 2.2;
+    // choppy strait, not a mirror: two jittered taps (softer, broken-up reflection) and a little less reflected energy,
+    // so far-shore buildings don't read as a crisp upside-down copy floating on the water
+    this.water.material.fragmentShader = this.water.material.fragmentShader.replace(
+      'vec3 reflectionSample = vec3( texture2D( mirrorSampler, mirrorCoord.xy / mirrorCoord.w + distortion ) );',
+      `vec2 mUv_ = mirrorCoord.xy / mirrorCoord.w;
+       vec3 reflectionSample = 0.5 * ( texture2D( mirrorSampler, mUv_ + distortion ).rgb + texture2D( mirrorSampler, mUv_ + distortion * 2.6 + vec2( 0.0, 0.004 ) ).rgb ) * 0.82;`);
     this.water.rotation.x = -Math.PI / 2;
     this.water.position.y = 0;
     this.root.add(this.water);
@@ -239,10 +273,13 @@ export class City {
       im.instanceMatrix.needsUpdate = true;
       if (im.instanceColor) im.instanceColor.needsUpdate = true;
       im.computeBoundingSphere();
-      this.root.add(im);
     }
+    for (const ch of [...chunkInstances(bodies, CHUNK), ...chunkInstances(roofs, CHUNK)]) this.root.add(ch);
+    this.root.add(glass);
     // trees
-    const tg = new THREE.IcosahedronGeometry(1, 1);
+    // indexed + smooth: 42 shared vertices instead of 240 per tree (5000 trees were ~1.2M vertices per pass)
+    let tg = new THREE.IcosahedronGeometry(1, 1); tg.deleteAttribute('uv'); tg.deleteAttribute('normal');
+    tg = mergeVertices(tg); tg.computeVertexNormals();
     const trees = new THREE.InstancedMesh(tg, new THREE.MeshStandardMaterial({ color: 0x2f5a2a, roughness: 1 }), 5000);
     let ti = 0; tries = 0;
     while (ti < 5000 && tries < 60000) {
@@ -256,13 +293,12 @@ export class City {
       const r = 4 + R() * 5;
       m4.compose(p.set(x, h + r * 0.8, z), q.identity(), s.set(r, r * 1.2, r));
       trees.setMatrixAt(ti, m4);
-      col.setHSL(0.27 + R() * 0.06, 0.4, 0.18 + R() * 0.1);
+      col.setHSL(0.25 + R() * 0.08, 0.38, 0.26 + R() * 0.12);
       trees.setColorAt(ti++, col);
     }
     trees.count = ti;
     trees.castShadow = true;
-    trees.computeBoundingSphere();
-    this.root.add(trees);
+    for (const ch of chunkInstances(trees, CHUNK)) this.root.add(ch);
   }
 
   // ---------- Landmarks ----------
@@ -620,7 +656,7 @@ export class City {
     if (this.water.visible) {
       this.water.material.uniforms.time.value += dt * 0.6;
       this.water.material.uniforms.sunDirection.value.copy(this.env.lightDir);
-      this.water.material.uniforms.sunColor.value.copy(this.env.sun.color).multiplyScalar(this.env.timeName === 'night' ? 0.4 : 1);
+      this.water.material.uniforms.sunColor.value.copy(this.env.sun.color).multiplyScalar(this.env.timeName === 'night' ? 0.3 : 0.45); // softer glitter, no white-out when facing the sun
     } else {
       this.simpleWater.material.normalMap.offset.set(t * 0.004, t * 0.002);
     }

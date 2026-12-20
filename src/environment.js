@@ -1,14 +1,22 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 
+// Lighting presets. Sun is neutral white by day; sunset is a golden hour (warm sun, cool blue sky fill) instead of an
+// all-orange sepia wash. env = sky reflection/ambient strength, hemi = extra bounce fill. bloomT is in displayed units.
+const SUN_DIST = 900;
 const PRESETS = {
-  day:    { elev: 38, azim: -140, turb: 3, ray: 1.2, mie: 0.004, g: 0.8, sun: 0xfff2dd, sunI: 3.2, hemiSky: 0xbfd8ff, hemiGround: 0x5a5040, hemiI: 0.9, exp: 0.36, fog: 0xa8c2d8, fogD: 0.000065, night: 0, envI: 1.0 },
-  sunset: { elev: 3.2, azim: -100, turb: 6, ray: 2.6, mie: 0.006, g: 0.86, sun: 0xffa060, sunI: 1.9, hemiSky: 0xffc9a0, hemiGround: 0x3a3040, hemiI: 0.55, exp: 0.33, fog: 0xd39a78, fogD: 0.00008, night: 0.22, envI: 1.0 },
-  night:  { elev: -9, azim: -100, turb: 1.2, ray: 0.4, mie: 0.002, g: 0.7, sun: 0x9fb8ff, sunI: 0.35, hemiSky: 0x283a66, hemiGround: 0x0b0b12, hemiI: 0.35, exp: 0.6, fog: 0x0b1424, fogD: 0.00011, night: 1, envI: 0.6 },
+  day:    { elev: 46, azim: -140, turb: 2.4, ray: 1.0, mie: 0.0035, g: 0.78, clouds: 0.32, sun: 0xfff5ea, sunI: 3.6, hemiSky: 0xa4c2ea, hemiGround: 0x4a4436, hemiI: 0.45, exp: 0.36, fog: 0xb3c7db, fogD: 0.00005, night: 0, envI: 0.35,
+            bloom: 0.2, bloomR: 0.3, bloomT: 3.0, sat: 1.06, contrast: 0.22, vignette: 0.2, tint: 0xffffff },
+  sunset: { elev: 9, azim: -100, turb: 2.6, ray: 1.6, mie: 0.0028, g: 0.72, clouds: 0.42, sun: 0xffcf9a, sunI: 2.9, hemiSky: 0x92a8cc, hemiGround: 0x3b3430, hemiI: 0.4, exp: 0.4, fog: 0xb8aca8, fogD: 0.00006, night: 0.22, envI: 0.42,
+            bloom: 0.3, bloomR: 0.35, bloomT: 2.2, sat: 1.06, contrast: 0.2, vignette: 0.24, tint: 0xffffff },
+  night:  { elev: -9, azim: -100, turb: 1.2, ray: 0.4, mie: 0.002, g: 0.7, clouds: 0.2, sun: 0x9fb8ff, sunI: 0.3, hemiSky: 0x283a66, hemiGround: 0x0b0b12, hemiI: 0.3, exp: 0.6, fog: 0x0b1424, fogD: 0.0001, night: 1, envI: 0.55,
+            bloom: 0.6, bloomR: 0.4, bloomT: 0.9, sat: 1.02, contrast: 0.16, vignette: 0.3, tint: 0xffffff },
 };
 
+
 export class Environment {
-  constructor(renderer, scene) {
+  constructor(renderer, scene, quality = 'high') {
+    this.quality = quality;
     this.renderer = renderer;
     this.scene = scene;
     this.sky = new Sky();
@@ -23,11 +31,14 @@ export class Environment {
     this.sunDir = new THREE.Vector3();
     this.sun = new THREE.DirectionalLight(0xffffff, 3);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(4096, 4096);
-    this.sun.shadow.bias = -0.0004;
-    this.sun.shadow.normalBias = 0.04;
+    const sm = quality === 'high' ? 4096 : quality === 'medium' ? 2048 : 1024;
+    this.sun.shadow.mapSize.set(sm, sm);
+    // depth range kept tight (light sits SUN_DIST from the focus): bias is relative to it, and the old 3000 m range with
+    // bias -0.0004 meant a 1.2 m offset, which erased every player / goal / roof shadow on the pitch
+    this.sun.shadow.bias = -0.00006;
+    this.sun.shadow.normalBias = 0.03;
     const sc = this.sun.shadow.camera;
-    sc.near = 1; sc.far = 3000;
+    sc.near = 10; sc.far = SUN_DIST * 2;
     this.setShadowSize(150);
     scene.add(this.sun, this.sun.target);
 
@@ -67,6 +78,8 @@ export class Environment {
     sc.left = -s; sc.right = s; sc.top = s; sc.bottom = -s;
     sc.updateProjectionMatrix();
     this.shadowSize = s;
+    // normal offset ~1 shadow texel: no acne on wide cinematic frusta, still tight contact on the pitch
+    this.sun.shadow.normalBias = Math.max(0.02, (2 * s / this.sun.shadow.mapSize.x) * 0.9);
   }
 
   makeRain() {
@@ -106,6 +119,7 @@ export class Environment {
       u.turbidity.value = p.turb; u.rayleigh.value = p.ray;
       u.mieCoefficient.value = p.mie; u.mieDirectionalG.value = p.g;
       u.sunPosition.value.copy(this.sunDir);
+      if (u.cloudCoverage) u.cloudCoverage.value = p.clouds;
     }
     this.sun.color.set(p.sun);
     this.sun.intensity = p.sunI;
@@ -132,17 +146,18 @@ export class Environment {
 
   setRain(on) {
     this.rain.visible = on;
-    if (on) {
-      this.scene.fog.density = this.preset.fogD * 2.4;
-      this.hemi.intensity = this.preset.hemiI * 0.8;
-    } else if (this.preset) {
-      this.scene.fog.density = this.preset.fogD;
-      this.hemi.intensity = this.preset.hemiI;
-    }
+    const p = this.preset;
+    if (!p) return;
+    // overcast: diffuse sky, weak sun, denser grey haze (not just "the same sun plus fog")
+    this.scene.fog.density = p.fogD * (on ? 2.4 : 1);
+    this.scene.fog.color.set(p.fog); if (on) this.scene.fog.color.lerp(new THREE.Color(0x8a939c), p.night ? 0.2 : 0.6);
+    this.hemi.intensity = p.hemiI * (on ? 1.5 : 1);
+    this.sun.intensity = p.sunI * (on ? 0.4 : 1);
+    for (const s of [this.sky, this.envSky]) if (s.material.uniforms.cloudCoverage) s.material.uniforms.cloudCoverage.value = on ? 0.85 : p.clouds;
   }
 
   update(dt, time, camera, focus) {
-    this.sun.position.copy(focus).addScaledVector(this.lightDir, 1200);
+    this.sun.position.copy(focus).addScaledVector(this.lightDir, SUN_DIST);
     this.sun.target.position.copy(focus);
     this.stars.position.copy(camera.position);
     this.rain.material.uniforms.uTime.value = time;

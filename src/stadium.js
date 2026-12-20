@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // photo-real grass blade detail (AI generated, tileable), multiplied over the painted stripes + lines
 let grassDetailTex = null;
 function addGrassDetail(mat) {
@@ -6,15 +7,28 @@ function addGrassDetail(mat) {
     grassDetailTex = new THREE.TextureLoader().load('assets/grass_detail.jpg');
     grassDetailTex.wrapS = grassDetailTex.wrapT = THREE.RepeatWrapping;
     grassDetailTex.colorSpace = THREE.NoColorSpace;
-    grassDetailTex.anisotropy = 8;
+    grassDetailTex.anisotropy = 16; // clamped to the GPU max by three; keeps the grass crisp at broadcast-camera grazing angles
   }
+  if (mat.map) mat.map.anisotropy = 16;
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uGrass = { value: grassDetailTex };
-    sh.fragmentShader = 'uniform sampler2D uGrass;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vPW;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = 'uniform sampler2D uGrass;\nvarying vec3 vPW;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       float gd1 = texture2D(uGrass, vMapUv * vec2(60.0, 40.0)).r;
       float gd2 = texture2D(uGrass, vMapUv * vec2(13.0, 8.7) + 0.37).r;
       float gd = (gd1 * 0.7 + gd2 * 0.3) * 2.0;
-      diffuseColor.rgb *= mix(1.0, gd, 0.6);`);
+      diffuseColor.rgb *= mix(1.0, gd, 0.6);
+      // mowing stripes: blades in neighbouring 5 m strips lean opposite ways, so their brightness flips with the view direction
+      vec3 gV = normalize(cameraPosition - vPW);
+      float gStripe = mod(floor(vMapUv.x * 24.0), 2.0) * 2.0 - 1.0;
+      diffuseColor.rgb *= 1.0 + 0.12 * gStripe * clamp(gV.x * 1.5, -1.0, 1.0);
+      // at grazing angles you see blade sides: lighter, slightly yellower, less saturated
+      float gGraze = pow(1.0 - clamp(gV.y, 0.0, 1.0), 3.0);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))) * vec3(0.95, 1.08, 0.7), gGraze * 0.3);`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      roughnessFactor = clamp(roughnessFactor + (1.0 - gd) * 0.18, 0.3, 1.0);`);
   };
 }
 import { pitchTexture, netTexture, ledTexture, seatTexture, canvasTexture, rng } from './textures.js';
@@ -280,7 +294,7 @@ export class Stadium {
     const pts = this.floodCorners.slice(0, 4);
     const shadowCount = quality === 'high' ? 2 : 0;
     pts.forEach((p, i) => {
-      const sl = new THREE.SpotLight(0xf2f6ff, 0.35 + nightFactor * 0.55, 0, Math.PI / 4.2, 0.55, 0);
+      const sl = new THREE.SpotLight(0xf2f6ff, 0.3 + nightFactor * 1.9, 0, Math.PI / 4.2, 0.6, 0); // floodlit night match: pitch must read bright, not murky
       sl.position.set(p.x, this.def.roofH - 1, p.z);
       sl.target.position.set(p.x * 0.25, 0, p.z * 0.1);
       if (i < shadowCount) {
@@ -427,19 +441,14 @@ export class Stadium {
   buildCrowd() {
     const st = this.def;
     const R = rng(5);
-    const maxN = this.quality === 'low' ? 7000 : 16000;
-    // person: body + head merged
-    const body = new THREE.BoxGeometry(0.42, 0.62, 0.28); body.translate(0, 0.31, 0);
-    const head = new THREE.SphereGeometry(0.12, 6, 5); head.translate(0, 0.76, 0);
-    const parts = [body.toNonIndexed(), head.toNonIndexed()];
-    const partId = [];
-    for (const [k, gg] of parts.entries()) { const n = gg.attributes.position.count; for (let i = 0; i < n; i++) partId.push(k); gg.deleteAttribute('uv'); }
-    const pos = [], nor = [];
-    for (const gg of parts) { pos.push(...gg.attributes.position.array); nor.push(...gg.attributes.normal.array); }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-    geo.setAttribute('part', new THREE.Float32BufferAttribute(partId, 1));
+    const maxN = this.quality === 'low' ? 7000 : this.quality === 'medium' ? 12000 : 16000;
+    // person: tapered torso + low-poly head, INDEXED (the old non-indexed box+sphere was 180 vertices per fan:
+    // ~3M vertex-shader runs per frame for the crowd alone, the biggest GPU cost on tablets). Now 18 + 25 vertices.
+    const body = new THREE.CylinderGeometry(0.17, 0.2, 0.62, 4, 1, true); body.rotateY(Math.PI / 4); body.scale(1, 1, 0.7); body.translate(0, 0.31, 0);
+    const head = new THREE.SphereGeometry(0.12, 5, 4); head.translate(0, 0.76, 0);
+    const parts = [body, head];
+    parts.forEach((gg, k) => { gg.deleteAttribute('uv'); gg.setAttribute('part', new THREE.Float32BufferAttribute(new Float32Array(gg.attributes.position.count).fill(k), 1)); });
+    const geo = mergeGeometries(parts, false);
     const mosaic = new Float32Array(maxN * 3);
     const phase = new Float32Array(maxN);
     const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 });

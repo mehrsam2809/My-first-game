@@ -31,10 +31,22 @@ function limb(rTop, rMid, rBot, len, seg = 10) {
   return new THREE.LatheGeometry(pts.reverse(), seg);
 }
 
-function mesh(parts, mat = bodyMat) {
-  const g = mergeGeometries(parts, false);
-  const m = new THREE.Mesh(g, mat);
-  m.castShadow = true; m.receiveShadow = true;
+
+// soft contact shadow / ambient occlusion disc under the feet (grounds players even where the sun shadow is thin)
+let blobGeo = null, blobMat = null;
+function contactBlob() {
+  if (!blobGeo) {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d');
+    const grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grd.addColorStop(0, 'rgba(255,255,255,0.85)'); grd.addColorStop(0.45, 'rgba(255,255,255,0.45)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grd; g.fillRect(0, 0, 64, 64);
+    const t = new THREE.CanvasTexture(c);
+    blobGeo = new THREE.PlaneGeometry(0.95, 0.95); blobGeo.rotateX(-Math.PI / 2);
+    blobMat = new THREE.MeshBasicMaterial({ color: 0x000000, alphaMap: t, transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  }
+  const m = new THREE.Mesh(blobGeo, blobMat);
+  m.renderOrder = 1;
   return m;
 }
 
@@ -57,6 +69,7 @@ export class Footballer {
   }
 
   build() {
+    this._parts = [];
     const k = this.kit;
     const shirt = this.gk ? k.gkShirt : k.primary;
     const sleeve = this.gk ? k.gkShirt : (k.pattern === 'halves' ? k.secondary : k.primary);
@@ -65,16 +78,18 @@ export class Footballer {
     const boots = this.star ? '#d9b44a' : ['#111111', '#f2f2f2', '#e6332a', '#2a7de1', '#f5d000'][this.number % 5];
     const skin = this.skin;
 
-    this.body = new THREE.Group();
+    this.body = new THREE.Bone();
     this.body.position.y = 0.95;
     this.root.add(this.body);
+    this.blob = contactBlob();
+    this.root.add(this.blob);
 
     // pelvis / shorts
     const pel = new THREE.SphereGeometry(0.16, 14, 10); pel.scale(1.12, 0.8, 0.78);
-    this.body.add(mesh([colored(pel, shorts)]));
+    this._part(this.body, [colored(pel, shorts)]);
 
     // torso with jersey texture
-    this.spine = new THREE.Group();
+    this.spine = new THREE.Bone();
     this.spine.position.y = 0.04;
     this.body.add(this.spine);
     const w = this.star ? 1.06 : 1;
@@ -83,19 +98,16 @@ export class Footballer {
     ].map(([r, y]) => new THREE.Vector2(r, y));
     const torsoG = new THREE.LatheGeometry(prof, 24);
     torsoG.scale(1.05, 1, 0.66);
-    const torsoMat = new THREE.MeshStandardMaterial({ map: jerseyTexture(this.gk ? { ...k, primary: k.gkShirt, secondary: k.gkShirt, pattern: 'solid', trim: '#222', number: '#111' } : k, this.number, this.star ? this.name : null), roughness: 0.68 });
-    // jersey sheen
-    torsoMat.sheen = 0.3;
-    const torso = new THREE.Mesh(torsoG, torsoMat);
-    torso.castShadow = true; torso.receiveShadow = true;
-    this.spine.add(torso);
-    this.torso = torso;
+    // polyester kit: cloth sheen lobe gives the soft bright rim that reads as fabric under floodlights
+    const torsoMat = new THREE.MeshPhysicalMaterial({ map: jerseyTexture(this.gk ? { ...k, primary: k.gkShirt, secondary: k.gkShirt, pattern: 'solid', trim: '#222', number: '#111' } : k, this.number, this.star ? this.name : null), roughness: 0.72, sheen: 0.7, sheenRoughness: 0.45, sheenColor: new THREE.Color(0.75, 0.75, 0.75) });
+    torsoMat.map.anisotropy = 4;
+    this._part(this.spine, [torsoG], 'torso');
 
     // neck + head
-    this.neck = new THREE.Group(); this.neck.position.y = 0.47; this.spine.add(this.neck);
+    this.neck = new THREE.Bone(); this.neck.position.y = 0.47; this.spine.add(this.neck);
     const neckG = new THREE.CylinderGeometry(0.05, 0.06, 0.12, 10); neckG.translate(0, 0.05, 0);
-    this.neck.add(mesh([colored(neckG, skin)]));
-    this.head = new THREE.Group(); this.head.position.y = 0.2; this.neck.add(this.head);
+    this._part(this.neck, [colored(neckG, skin)]);
+    this.head = new THREE.Bone(); this.head.position.y = 0.2; this.neck.add(this.head);
     const headParts = [];
     const hd = new THREE.SphereGeometry(0.105, 20, 16); hd.scale(0.88, 1.08, 1.0); headParts.push(colored(hd, skin));
     const jaw = new THREE.SphereGeometry(0.08, 14, 10); jaw.scale(0.95, 0.8, 1); jaw.translate(0, -0.055, 0.025); headParts.push(colored(jaw, skin));
@@ -125,44 +137,80 @@ export class Footballer {
     if (this.beard) {
       const bd = new THREE.SphereGeometry(0.083, 12, 8, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5); bd.scale(0.97, 0.85, 1.02); bd.translate(0, -0.045, 0.026); headParts.push(colored(bd, this.hair));
     }
-    this.head.add(mesh(headParts));
+    this._part(this.head, headParts);
 
     // arms
     const armSkin = this.gk ? k.gkShirt : skin;
     this.arms = [];
     for (const sx of [-1, 1]) {
-      const sh = new THREE.Group(); sh.position.set(sx * 0.2 * w, 0.41, 0); this.spine.add(sh);
+      const sh = new THREE.Bone(); sh.position.set(sx * 0.2 * w, 0.41, 0); this.spine.add(sh);
       const upper = [colored(limb(0.05, 0.047, 0.04, 0.29), armSkin)];
       const sl = limb(0.062, 0.058, 0.054, 0.15); upper.push(colored(sl, sleeve));
       const delt = new THREE.SphereGeometry(0.062, 10, 8); upper.push(colored(delt, sleeve));
       if (this.star && sx < 0) { const band = new THREE.CylinderGeometry(0.058, 0.058, 0.05, 12); band.translate(0, -0.12, 0); upper.push(colored(band, '#ffd400')); }
-      sh.add(mesh(upper));
-      const el = new THREE.Group(); el.position.y = -0.29; sh.add(el);
+      this._part(sh, upper);
+      const el = new THREE.Bone(); el.position.y = -0.29; sh.add(el);
       const fore = [colored(limb(0.04, 0.037, 0.028, 0.26), this.gk ? k.gkShirt : skin)];
       const hand = new THREE.SphereGeometry(this.gk ? 0.058 : 0.042, 10, 8); hand.scale(0.8, 1.2, 0.55); hand.translate(0, -0.3, 0);
       fore.push(colored(hand, this.gk ? '#e8e8e8' : skin));
-      el.add(mesh(fore));
+      this._part(el, fore);
       this.arms.push({ sh, el });
     }
 
     // legs
     this.legs = [];
     for (const sx of [-1, 1]) {
-      const hip = new THREE.Group(); hip.position.set(sx * 0.095, -0.02, 0); this.body.add(hip);
+      const hip = new THREE.Bone(); hip.position.set(sx * 0.095, -0.02, 0); this.body.add(hip);
       const thigh = [colored(limb(0.085, 0.078, 0.052, 0.44), skin)];
       const sh = limb(0.1, 0.095, 0.09, 0.2); thigh.push(colored(sh, shorts));
-      hip.add(mesh(thigh));
-      const knee = new THREE.Group(); knee.position.y = -0.44; hip.add(knee);
+      this._part(hip, thigh);
+      const knee = new THREE.Bone(); knee.position.y = -0.44; hip.add(knee);
       const shin = [colored(limb(0.053, 0.058, 0.036, 0.42), socks)];
       const kneeCap = new THREE.SphereGeometry(0.05, 10, 8); kneeCap.translate(0, -0.01, 0.01); shin.push(colored(kneeCap, skin));
       const tape = new THREE.CylinderGeometry(0.056, 0.056, 0.03, 12); tape.translate(0, -0.06, 0); shin.push(colored(tape, k.trim || '#fff'));
-      knee.add(mesh(shin));
-      const ankle = new THREE.Group(); ankle.position.y = -0.42; knee.add(ankle);
+      this._part(knee, shin);
+      const ankle = new THREE.Bone(); ankle.position.y = -0.42; knee.add(ankle);
       const boot = new THREE.CapsuleGeometry(0.042, 0.15, 4, 10); boot.rotateX(Math.PI / 2); boot.scale(1, 0.75, 1); boot.translate(0, -0.035, 0.05);
       const sole = new THREE.BoxGeometry(0.08, 0.015, 0.24); sole.translate(0, -0.068, 0.05);
-      const bm = mesh([colored(boot, boots), colored(sole, this.star ? '#f3e2a0' : '#dddddd')], this.star ? shinyMat : bodyMat);
-      ankle.add(bm);
+      this._part(ankle, [colored(boot, boots), colored(sole, this.star ? '#f3e2a0' : '#dddddd')], this.star ? 'shiny' : 'body');
       this.legs.push({ hip, knee, ankle });
+    }
+    this._skin(torsoMat);
+  }
+
+  // Every body part rides one bone rigidly. Instead of ~15 separate meshes per player (x2-4 with shadow passes: ~1000 draw
+  // calls for 23 players) the parts are merged into 2-3 SkinnedMeshes sharing one skeleton: same look and animation.
+  _part(bone, geos, kind = 'body') {
+    this._parts.push({ bone, geo: geos.length > 1 ? mergeGeometries(geos, false) : geos[0], kind });
+  }
+
+  _skin(torsoMat) {
+    this.root.updateMatrixWorld(true);
+    const inv = this.root.matrixWorld.clone().invert();
+    const bones = [];
+    this.root.traverse(o => { if (o.isBone) bones.push(o); });
+    const byKind = {};
+    const m4 = new THREE.Matrix4();
+    for (const p of this._parts) {
+      const bi = bones.indexOf(p.bone);
+      const g = p.geo.index && p.kind !== 'torso' ? p.geo.toNonIndexed() : p.geo;
+      g.applyMatrix4(m4.multiplyMatrices(inv, p.bone.matrixWorld));
+      const n = g.attributes.position.count;
+      const si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
+      for (let i = 0; i < n; i++) { si[i * 4] = bi; sw[i * 4] = 1; }
+      g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
+      g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+      (byKind[p.kind] ||= []).push(g);
+    }
+    this._parts = null;
+    const skeleton = new THREE.Skeleton(bones);
+    for (const kind in byKind) {
+      const geo = byKind[kind].length > 1 ? mergeGeometries(byKind[kind], false) : byKind[kind][0];
+      const m = new THREE.SkinnedMesh(geo, kind === 'torso' ? torsoMat : kind === 'shiny' ? shinyMat : bodyMat);
+      m.castShadow = m.receiveShadow = true;
+      m.frustumCulled = false; // bounds would be stale while animating; 23 players are always near the camera anyway
+      this.root.add(m);
+      m.bind(skeleton);
     }
   }
 
@@ -219,6 +267,10 @@ export class Footballer {
     this.head.rotation.y = a.look || 0;
     this.head.rotation.x = -this.spine.rotation.x * 0.6;
     if (a.action) this.poseAction(a);
+    // keep the contact shadow on the ground while jumping, shrinking it with height
+    const ry = this.root.position.y;
+    this.blob.position.y = (0.012 - ry) / this.scale;
+    this.blob.scale.setScalar(Math.max(0.35, 1 - ry * 0.6));
   }
 
   poseAction(a) {

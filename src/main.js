@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { makeFinalPass, tuneBloom } from './post.js';
 import { Environment } from './environment.js';
 import { City } from './city.js';
 import { Stadium, STADIUMS } from './stadium.js';
@@ -45,8 +45,11 @@ const fanName = () => (settings.fan || '').trim().toLocaleUpperCase('tr-TR').sli
 
 // ---------------- renderer ----------------
 const canvas = $('gl');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, Q === 'high' ? 1.5 : Q === 'medium' ? 1.25 : 1));
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
+// render-resolution cap per tier (CSS px * this). adaptResolution() moves between PR_MIN and PR_MAX at run time.
+const PR_MAX = Math.min(window.devicePixelRatio || 1, Q === 'high' ? 1.75 : Q === 'medium' ? 1.3 : 1);
+const PR_MIN = Math.min(PR_MAX, Q === 'high' ? 1 : Q === 'medium' ? 0.9 : 0.75);
+renderer.setPixelRatio(PR_MAX);
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -58,12 +61,14 @@ const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.3, 70
 camera.position.set(0, 300, 3000);
 
 const rtSize = new THREE.Vector2(); renderer.getDrawingBufferSize(rtSize);
-const rt = new THREE.WebGLRenderTarget(rtSize.x, rtSize.y, { type: THREE.HalfFloatType, samples: Q === 'low' ? 0 : 4 });
+// MSAA on every tier: on tablet (tile-based) GPUs 2-4x MSAA is resolved on-chip and costs little
+const rt = new THREE.WebGLRenderTarget(rtSize.x, rtSize.y, { type: THREE.HalfFloatType, samples: Q === 'low' ? 2 : 4 });
 const composer = new EffectComposer(renderer, rt);
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.35, 0.5, 0.97);
+const bloom = tuneBloom(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.3, 0.35, 3), { clamp: 8, scale: Q === 'high' ? 1 : 0.5 });
 composer.addPass(bloom);
-composer.addPass(new OutputPass());
+const finalPass = makeFinalPass({ sharpen: Q === 'high' ? 0.3 : 0.45 });
+composer.addPass(finalPass);
 
 function onResize() {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
@@ -104,7 +109,7 @@ window.__app = app;
 
 async function build() {
   progress(0.05, 'Gökyüzü ve Boğaz hazırlanıyor…'); await tick();
-  env = new Environment(renderer, scene);
+  env = new Environment(renderer, scene, Q);
   env.setTime('sunset');
   progress(0.2, 'İstanbul inşa ediliyor… (binalar, camiler, köprü)'); await tick();
   city = new City(scene, env, Q);
@@ -129,7 +134,11 @@ function applyTime(name, rain) {
   env.setRain(!!rain);
   city.setNight(env.nightFactor + (rain ? 0.2 : 0));
   for (const id in stadiums) stadiums[id].enableLights(app.stadium && app.stadium === stadiums[id] && app.mode === 'match', env.nightFactor, Q);
-  bloom.strength = name === 'night' ? 0.5 : name === 'sunset' ? 0.32 : 0.18;
+  // bloom + grade follow the time of day; thresholds are in displayed (post-exposure) units so only real lights glow
+  const p = env.preset, g = finalPass.uniforms;
+  bloom.strength = p.bloom; bloom.radius = p.bloomR;
+  bloom.threshold = p.bloomT / p.exp; bloom.highPassUniforms.uClamp.value = (p.bloomT + 1.5) / p.exp;
+  g.uSat.value = p.sat * (rain ? 0.88 : 1); g.uContrast.value = p.contrast; g.uVignette.value = p.vignette; g.uTint.value.set(p.tint);
 }
 
 // ---------------- shots ----------------
@@ -429,10 +438,12 @@ function startMatch(o) {
   app.stadium = st;
   st.enableLights(true, env.nightFactor, Q);
   st.mosaicTarget = 1;
-  city.setWaterMode(o.stadium === 'dolmabahce' && Q !== 'low' ? 'reflect' : 'simple');
+  city.setWaterMode(o.stadium === 'dolmabahce' && Q === 'high' ? 'reflect' : 'simple'); // a mirror pass re-renders the whole scene: desktop only
   const match = new Match(st, { teams, halfSeconds: +settings.half, difficulty: settings.difficulty }, { event: onMatchEvent, input, camera });
   app.match = match;
   match.start();
+  // compile the new stadium / player shaders in the background now (parallel compile on Android) instead of mid-flight
+  renderer.compileAsync(st.root, camera, scene).catch(() => {});
   // HUD
   $('tA').querySelector('span').textContent = teams[0].short; $('tA').querySelector('i').style.background = teams[0].kit.primary;
   $('tB').querySelector('span').textContent = teams[1].short; $('tB').querySelector('i').style.background = teams[1].kit.primary;
@@ -713,13 +724,17 @@ function drawMini(m) {
   mini.fillStyle = '#fff'; mini.beginPath(); mini.arc(bx, by, 4.5, 0, 7); mini.fill();
 }
 
-let fpsAcc = 0, fpsN = 0, prLevel = 0;
+let fpsAcc = 0, fpsN = 0, fpsHigh = 0, prCeil = PR_MAX + 0.01;
+// keep the frame rate up by trading resolution, but never drop below PR_MIN (blurry) and climb back when there is headroom
 function adaptResolution(dt) {
   fpsAcc += dt; fpsN++;
-  if (fpsAcc < 2) return;
+  if (fpsAcc < 1.5) return;
   const fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0;
-  const base = renderer.getPixelRatio();
-  if (fps < 38 && base > 0.75 && prLevel < 3) { prLevel++; renderer.setPixelRatio(base * 0.8); onResize(); }
+  const pr = renderer.getPixelRatio();
+  // every change reallocates the render targets (a small hitch), so never climb back to a level that was already too slow
+  if (fps < 45 && pr > PR_MIN + 0.01) { fpsHigh = 0; prCeil = pr * 0.97; renderer.setPixelRatio(Math.max(PR_MIN, pr * 0.85)); onResize(); }
+  else if (fps > 57 && pr * 1.1 < prCeil) { if (++fpsHigh >= 3) { fpsHigh = 0; renderer.setPixelRatio(pr * 1.1); onResize(); } }
+  else fpsHigh = 0;
 }
 
 function hud(dt) {
@@ -821,6 +836,9 @@ function loop() {
     if (Math.abs(env.shadowSize - want) > 30) env.setShadowSize(want);
   }
   env.update(dt, app.time, camera, focus);
+  // inside a closed bowl the city is hidden by the stands but still cost ~600k triangles per frame: skip it during play
+  // (Dolmabahçe is open towards the Bosphorus, so the city stays there)
+  city.root.visible = !(app.mode === 'match' && st && st.def.id !== 'dolmabahce');
   city.update(dt, camera);
   particles.update(dt);
   audio.update(dt, excite, app.mode === 'match' || (app.mode === 'cine' && !!app.stadium));
