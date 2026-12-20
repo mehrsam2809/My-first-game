@@ -95,6 +95,7 @@
   #touch { --stk: clamp(240px, 38vmin, 330px); }
   /* fixed joystick: never moves; the touch area is a bit larger than the ring so the thumb can't miss it */
   #stickZone { touch-action: none; position: absolute; left: 0; bottom: 0; width: 46vw; height: 72vh; pointer-events: auto; }
+  html.playing, html.playing body { touch-action: none; overscroll-behavior: none; overflow: hidden; }
   #btnZone { position: absolute; right: 0; bottom: 0; width: min(46vw, 470px); height: min(72vh, 400px); pointer-events: auto; touch-action: none; }
   #stick.sprint { border-color: #ffb020; box-shadow: 0 0 34px rgba(255,170,30,.7); }
   #stick.sprint #knob { box-shadow: 0 0 0 6px #ffb020, 0 0 30px rgba(255,170,30,.9); }

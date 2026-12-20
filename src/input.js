@@ -47,6 +47,11 @@ export class Input {
       if (e.target.closest('.screen, button, input, a, #skip')) return;
       e.preventDefault();
     }, { passive: false });
+    // while a match is on screen the whole page refuses browser gestures (scroll, pull-to-refresh, overscroll),
+    // so Chrome never cancels the thumb's touch to start one of its own
+    const syncPlaying = () => document.documentElement.classList.toggle('playing', !pad.classList.contains('hidden'));
+    new MutationObserver(syncPlaying).observe(pad, { attributes: true, attributeFilter: ['class'] });
+    syncPlaying();
     const zone = document.getElementById('stickZone');
     const stick = document.getElementById('stick'), knob = document.getElementById('knob');
     const buzz = (ms) => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (_) {} };
