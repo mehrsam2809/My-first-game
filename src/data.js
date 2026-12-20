@@ -11,6 +11,10 @@ export const LEAGUES = {
       { name: 'Trabzonspor', short: 'TS', kit: K('#7a1530', '#5ab4e5', 'band') },
       { name: 'Başakşehir', short: 'İBFK', kit: K('#f26522', '#19284b', 'solid', { shorts: '#19284b' }) },
       { name: 'Göztepe', short: 'GÖZ', kit: K('#ffd200', '#d71920', 'halves', { number: '#d71920', shorts: '#d71920' }) },
+      { name: 'Samsunspor', short: 'SAM', kit: K('#d71920', '#ffffff', 'solid', { shorts: '#ffffff', socks: '#d71920' }) },
+      { name: 'Kasımpaşa', short: 'KAS', kit: K('#14213d', '#ffffff', 'band', { shorts: '#14213d' }) },
+      { name: 'Konyaspor', short: 'KON', kit: K('#00843d', '#ffffff', 'hoops', { shorts: '#ffffff' }) },
+      { name: 'Eyüpspor', short: 'EYP', kit: K('#5b2a86', '#ffd200', 'solid', { number: '#ffd200', shorts: '#5b2a86' }) },
     ],
   },
   laliga: {
@@ -33,6 +37,10 @@ export const LEAGUES = {
       { name: 'Al Ahli', short: 'AHL', kit: K('#00843d', '#ffffff', 'band') },
       { name: 'Al Ettifaq', short: 'ETT', kit: K('#0a7a3a', '#d71920', 'hoops') },
       { name: 'Al Shabab', short: 'SHA', kit: K('#ffffff', '#111111', 'band', { number: '#111111' }) },
+      { name: 'Al Qadsiah', short: 'QAD', kit: K('#c8102e', '#f2c300', 'solid', { number: '#f2c300', shorts: '#c8102e' }) },
+      { name: 'Al Taawoun', short: 'TAA', kit: K('#ffd200', '#003a70', 'band', { number: '#003a70', shorts: '#003a70' }) },
+      { name: 'Al Fateh', short: 'FAT', kit: K('#0057b8', '#ffffff', 'stripes', { shorts: '#ffffff' }) },
+      { name: 'Al Khaleej', short: 'KHL', kit: K('#1f9a4a', '#f2c300', 'halves', { number: '#ffffff', shorts: '#1f9a4a' }) },
     ],
   },
   premier: {

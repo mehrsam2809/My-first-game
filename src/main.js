@@ -22,9 +22,19 @@ const params = new URLSearchParams(location.search);
 // ---------------- settings ----------------
 const touchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
 // tablets/phones start on medium quality (no extra shadow maps, lighter resolution); high stays one tap away in Settings
+// one-time reset of saved settings after the graphics/controls update (the surprise name is kept)
+if (localStorage.getItem('istanbul-gol-v') !== '2') {
+  try { const o = JSON.parse(localStorage.getItem('istanbul-gol-settings') || '{}'); localStorage.setItem('istanbul-gol-settings', JSON.stringify(o.fan ? { fan: o.fan } : {})); } catch (_) { localStorage.removeItem('istanbul-gol-settings'); }
+  localStorage.setItem('istanbul-gol-v', '2');
+}
 const settings = Object.assign({ quality: touchDevice ? 'medium' : 'high', voice: 'on', time: 'sunset', weather: 'clear', half: '180', difficulty: 'normal', stadium: 'kadikoy' }, JSON.parse(localStorage.getItem('istanbul-gol-settings') || '{}'));
 if (params.get('q')) settings.quality = params.get('q');
 const saveSettings = () => localStorage.setItem('istanbul-gol-settings', JSON.stringify(settings));
+document.getElementById('resetSettings')?.addEventListener('click', () => {
+  if (!confirm('Tüm ayarlar varsayılana dönsün mü? (Sürpriz isim kalır)')) return;
+  localStorage.setItem('istanbul-gol-settings', JSON.stringify(settings.fan ? { fan: settings.fan } : {}));
+  location.reload();
+});
 const Q = settings.quality;
 if (params.get('isim')) { settings.fan = params.get('isim'); localStorage.setItem('istanbul-gol-settings', JSON.stringify(settings)); }
 function applyFanBranding() {
@@ -262,7 +272,7 @@ function setupMenus() {
     const g = b.dataset.go;
     if (g === 'back') return back();
     if (g === 'mainMenu') { menuStack = ['mainMenu']; return ui.show('mainMenu'); }
-    if (g === 'quick') { app.modeKind = 'quick'; renderStadiumCards($('stadiumCards'), settings.stadium, (id) => { settings.stadium = id; saveSettings(); }); return goScreen('quickMenu'); }
+    if (g === 'quick') { app.modeKind = 'quick'; renderStadiumCards($('stadiumCards'), settings.stadium, (id) => { settings.stadium = id; saveSettings(); renderQuickTeams(); }); renderQuickTeams(); return goScreen('quickMenu'); }
     if (g === 'league' || g === 'cup') {
       app.modeKind = g;
       if (g === 'league') { const s = loadSeason(); if (s && !s.done) { app.season = s; return openHub(); } }
@@ -277,8 +287,11 @@ function setupMenus() {
   $('startMatch').onclick = () => {
     audio.init();
     const home = STADIUMS[settings.stadium].home;
-    const ours = LEAGUES.saudi.teams[0];
-    startMatch({ stadium: settings.stadium, ours: { name: ours.name, short: ours.short, kit: ours.kit }, them: { name: home.name, short: home.short, kit: { ...home.kit, gkShirt: '#f28c00' } } });
+    const o = quickRef(settings.qOurs) || teamRef('saudi', 0);
+    const t = quickRef(settings.qThem);
+    let them = t || { name: home.name, short: home.short, kit: home.kit };
+    if (them.name === o.name) them = o.name === home.name ? teamRef('saudi', 1) : { name: home.name, short: home.short, kit: home.kit };
+    startMatch({ stadium: settings.stadium, ours: o, them: { ...them, kit: { ...them.kit, gkShirt: '#f28c00' } } });
   };
   $('skip').onclick = () => director.skip();
   $('resume').onclick = () => togglePause(false);
@@ -313,6 +326,36 @@ function renderLeaguePick() {
     el.onclick = () => { app.pick.team = i; renderLeaguePick(); };
     tc.appendChild(el);
   });
+}
+
+// quick match team pickers: 'leagueId:index', or '' for the stadium's home team (opponent only)
+function quickRef(v) { if (!v) return null; const [l, i] = v.split(':'); return LEAGUES[l] && LEAGUES[l].teams[+i] ? teamRef(l, +i) : null; }
+function renderQuickTeams() {
+  const draw = (box, key, allowHome) => {
+    const cur = settings[key] || (allowHome ? '' : 'saudi:0');
+    const lg = box.dataset.league || (cur ? cur.split(':')[0] : 'superlig');
+    box.className = 'qpick'; box.innerHTML = '';
+    const tabs = document.createElement('div'); tabs.className = 'row';
+    if (allowHome) {
+      const h = STADIUMS[settings.stadium].home;
+      const c = document.createElement('span'); c.className = 'chip' + (cur === '' ? ' sel' : ''); c.textContent = `🏟 Ev sahibi (${h.name})`;
+      c.onclick = () => { settings[key] = ''; saveSettings(); draw(box, key, allowHome); }; tabs.appendChild(c);
+    }
+    for (const id in LEAGUES) {
+      const c = document.createElement('span'); c.className = 'chip' + (id === lg ? ' sel' : ''); c.textContent = `${LEAGUES[id].flag} ${LEAGUES[id].name}`;
+      c.onclick = () => { box.dataset.league = id; draw(box, key, allowHome); }; tabs.appendChild(c);
+    }
+    const teams = document.createElement('div'); teams.className = 'row';
+    LEAGUES[lg].teams.forEach((t, i) => {
+      const v = `${lg}:${i}`;
+      const c = document.createElement('span'); c.className = 'chip' + (v === cur ? ' sel' : '');
+      c.innerHTML = `<i style="background:linear-gradient(90deg,${t.kit.primary} 50%,${t.kit.secondary} 50%)"></i>${t.name}`;
+      c.onclick = () => { settings[key] = v; saveSettings(); draw(box, key, allowHome); }; teams.appendChild(c);
+    });
+    box.append(tabs, teams);
+  };
+  draw($('qOurs'), 'qOurs', false);
+  draw($('qThem'), 'qThem', true);
 }
 
 function teamRef(leagueId, i) { const t = LEAGUES[leagueId].teams[i]; return { name: t.name, short: t.short, kit: t.kit }; }
@@ -813,5 +856,5 @@ function loop() {
   $('clickStart').addEventListener('click', begin);
   addEventListener('keydown', begin);
   // debug / screenshot hooks
-  window.__debug = { app, input, audio, camera, scene, director, stadiums, city, env, startMatch, STADIUMS, LEAGUES, settings, playIntro, applyTime, introShots, revealShot };
+  window.__debug = { renderer, composer, app, input, audio, camera, scene, director, stadiums, city, env, startMatch, STADIUMS, LEAGUES, settings, playIntro, applyTime, introShots, revealShot };
 })();
