@@ -49,49 +49,66 @@ export class Input {
     }, { passive: false });
     const zone = document.getElementById('stickZone');
     const stick = document.getElementById('stick'), knob = document.getElementById('knob');
-    let id = null, cx = 0, cy = 0, R = 110;
-    // Fixed joystick: the ring stays where it is, only the white knob follows the thumb (clamped to the ring).
-    // Touch events (not pointer events) are used here: on Android Chrome they are the most reliable for games.
-    let ring = null;
+    const buzz = (ms) => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (_) {} };
+    // Joystick like standard mobile football games:
+    //  - thumb inside the ring: the knob jumps straight under the thumb (instant response)
+    //  - thumb anywhere else in the left zone: the ring jumps under the thumb once (no dragging around),
+    //    and goes back home when the thumb is lifted
+    //  - short thumb travel for full speed, analog speed for small pushes, pushing past the edge = sprint
+    let id = null, cx = 0, cy = 0, R = 80, home = null, ring = null;
     const measure = () => {
+      stick.style.transform = '';
       const r = stick.getBoundingClientRect();
-      ring = { x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.width / 2 };
-      cx = ring.x; cy = ring.y; R = ring.r * 0.62;
+      home = { x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.width / 2 };
+      ring = { ...home };
+      cx = ring.x; cy = ring.y; R = ring.r * 0.5;
     };
     const move = (x, y) => {
       let dx = (x - cx) / R, dy = (y - cy) / R;
       const l = Math.hypot(dx, dy);
-      if (l > 1) { dx /= l; dy /= l; }
-      const dz = l < 0.12 ? 0 : 1;
-      this.stick.x = dx * dz; this.stick.y = -dy * dz;
-      knob.style.transform = `translate(${dx * R}px, ${dy * R}px)`;
-      this.stickSprint = l > 1.05;
+      const k = l > 1 ? 1 / l : 1;
+      const kx = dx * k, ky = dy * k;
+      // dead zone 0.08, then a response curve that reaches 100% already at 85% travel
+      const m = l < 0.08 ? 0 : Math.min(1, (Math.min(l, 1) - 0.08) / 0.77);
+      const sc = l > 0 ? (0.35 + 0.65 * m) * (m > 0 ? 1 : 0) / Math.min(l, 1) : 0;
+      this.stick.x = kx * sc; this.stick.y = -ky * sc;
+      knob.style.transform = `translate(${kx * R}px, ${ky * R}px)`;
+      const sp = l > 1.45;
+      if (sp && !this.stickSprint) buzz(8);
+      this.stickSprint = sp;
+      stick.classList.toggle('sprint', sp);
     };
     const release = () => {
       id = null; this.stick.x = this.stick.y = 0; knob.style.transform = ''; this.stickSprint = false;
-      stick.classList.remove('on');
+      stick.style.transform = '';
+      stick.classList.remove('on', 'sprint');
     };
-    // is this touch plausibly a thumb aimed at the stick (and not the palm resting on the screen edge)?
+    // is this touch plausibly a thumb (and not the palm resting on the screen edge)?
     const aimed = (t) => {
-      const d = Math.hypot(t.clientX - ring.x, t.clientY - ring.y);
-      if (d <= ring.r * 1.25) return true;
-      const nearEdge = t.clientX < 24 || t.clientY > innerHeight - 24;
-      return !nearEdge;
+      const d = Math.hypot(t.clientX - home.x, t.clientY - home.y);
+      if (d <= home.r * 1.1) return true;
+      return !(t.clientX < 22 || t.clientY > innerHeight - 22);
     };
     const find = (list) => { for (const t of list) if (t.identifier === id) return t; return null; };
     zone.addEventListener('touchstart', (e) => {
       e.preventDefault();
+      if (id !== null && find(e.touches)) return; // keep the thumb that already holds the stick
       measure();
-      // keep the thumb that already holds the stick; a palm or second finger must not steal it
-      if (id !== null && find(e.touches)) return;
       let best = null, bd = 1e9;
       for (const t of e.changedTouches) {
         if (!aimed(t)) continue;
-        const d = Math.hypot(t.clientX - ring.x, t.clientY - ring.y);
+        const d = Math.hypot(t.clientX - home.x, t.clientY - home.y);
         if (d < bd) { bd = d; best = t; }
       }
       if (!best) return;
       id = best.identifier;
+      if (bd > home.r) {
+        // outside the ring: bring the ring under the thumb (kept fully on screen)
+        const nx = Math.max(home.r + 6, Math.min(innerWidth * 0.5, best.clientX));
+        const ny = Math.max(home.r + 80, Math.min(innerHeight - home.r - 6, best.clientY));
+        stick.style.transform = `translate(${nx - home.x}px, ${ny - home.y}px)`;
+        cx = nx; cy = ny;
+      }
       stick.classList.add('on');
       move(best.clientX, best.clientY);
     }, { passive: false });
@@ -109,13 +126,55 @@ export class Input {
     window.addEventListener('touchcancel', onEnd);
     addEventListener('resize', () => { if (id === null) measure(); });
     zone.addEventListener('contextmenu', (e) => e.preventDefault());
-    for (const b of document.querySelectorAll('#touch [data-a]')) {
-      const a = b.dataset.a;
-      b.addEventListener('pointerdown', (e) => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (_) {} this.hit.add(a); this.down.add(a); b.classList.add('down'); });
-      const up = () => { this.down.delete(a); b.classList.remove('down'); };
-      for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, up);
-      b.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
-      b.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    // Action buttons: one touch layer for the whole right side. A press goes to the nearest button within
+    // a generous radius (a thumb that lands slightly off a button still hits it), with a short vibration.
+    const btns = [...document.querySelectorAll('#touch [data-a]')];
+    const bzone = document.getElementById('btnZone');
+    const owned = new Map(); // touch id -> button
+    const nearest = (x, y) => {
+      let best = null, bd = 1e9;
+      for (const b of btns) {
+        if (b.offsetParent === null) continue;
+        const r = b.getBoundingClientRect();
+        const rad = r.width / 2;
+        const d = Math.hypot(x - (r.left + rad), y - (r.top + rad)) / Math.max(rad, 44);
+        if (d < bd) { bd = d; best = b; }
+      }
+      return bd <= 1.45 ? best : null;
+    };
+    const press = (b) => { const a = b.dataset.a; this.hit.add(a); this.down.add(a); b.classList.add('down'); buzz(14); };
+    const unpress = (b) => {
+      const a = b.dataset.a; b.classList.remove('down');
+      for (const v of owned.values()) if (v === b) return; // still held by another finger
+      this.down.delete(a);
+    };
+    const bStart = (e) => {
+      e.preventDefault();
+      for (const t of e.changedTouches) {
+        const b = nearest(t.clientX, t.clientY);
+        if (!b) continue;
+        owned.set(t.identifier, b); press(b);
+      }
+    };
+    const bEnd = (e) => {
+      for (const t of e.changedTouches) {
+        const b = owned.get(t.identifier);
+        if (!b) continue;
+        owned.delete(t.identifier); unpress(b);
+      }
+    };
+    for (const el of [bzone, ...btns]) {
+      if (!el) continue;
+      el.addEventListener('touchstart', (e) => { e.stopPropagation(); bStart(e); }, { passive: false });
+      el.addEventListener('contextmenu', (e) => e.preventDefault());
+    }
+    window.addEventListener('touchend', bEnd);
+    window.addEventListener('touchcancel', bEnd);
+    // mouse / pen fallback (desktop testing)
+    for (const b of btns) {
+      b.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') return; e.preventDefault(); press(b); });
+      b.addEventListener('pointerup', (e) => { if (e.pointerType !== 'touch') { b.classList.remove('down'); this.down.delete(b.dataset.a); } });
     }
   }
 }

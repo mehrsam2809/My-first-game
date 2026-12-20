@@ -93,13 +93,17 @@
   canvas#gl, #hud, #touch * { touch-action: none; }
   #touch { --stk: clamp(240px, 38vmin, 330px); }
   /* fixed joystick: never moves; the touch area is a bit larger than the ring so the thumb can't miss it */
-  #stickZone { touch-action: none; position: absolute; left: 0; bottom: 0; width: calc(var(--stk) + 110px); height: calc(var(--stk) + 110px); pointer-events: auto; }
+  #stickZone { touch-action: none; position: absolute; left: 0; bottom: 0; width: 46vw; height: 72vh; pointer-events: auto; }
+  #btnZone { position: absolute; right: 0; bottom: 0; width: min(46vw, 470px); height: min(72vh, 400px); pointer-events: auto; touch-action: none; }
+  #stick.sprint { border-color: #ffb020; box-shadow: 0 0 34px rgba(255,170,30,.7); }
+  #stick.sprint #knob { box-shadow: 0 0 0 6px #ffb020, 0 0 30px rgba(255,170,30,.9); }
   #stick { position: absolute; left: 50px; bottom: 50px; width: var(--stk); height: var(--stk); border-radius: 50%; background: rgba(255,255,255,.12); border: 3px solid rgba(255,255,255,.4); pointer-events: none; opacity: .8; }
   #stick.on { opacity: 1; border-color: #3cc8ff; background: rgba(60,200,255,.18); box-shadow: 0 0 30px rgba(60,200,255,.55); }
   #stick.on #knob { background: radial-gradient(circle at 40% 35%, #fff, #bfeeff); box-shadow: 0 0 0 5px #3cc8ff, 0 0 30px rgba(60,200,255,.8); }
-  #knob { position: absolute; left: 50%; top: 50%; width: 48%; height: 48%; margin: -24% 0 0 -24%; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #fff, rgba(255,255,255,.75)); box-shadow: 0 0 0 4px rgba(0,180,255,.5), 0 0 24px rgba(0,0,0,.5); will-change: transform; }
+  #knob { position: absolute; left: 50%; top: 50%; width: 44%; height: 44%; margin: -22% 0 0 -22%; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #fff, rgba(255,255,255,.75)); box-shadow: 0 0 0 4px rgba(0,180,255,.5), 0 0 24px rgba(0,0,0,.5); will-change: transform; }
   .tb { position: absolute; width: 96px; height: 96px; border-radius: 50%; background: rgba(0,0,0,.45); border: 3px solid rgba(255,255,255,.4); pointer-events: auto; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 16px; letter-spacing: .03em; touch-action: none; }
-  .tb.down { transform: scale(.92); background: rgba(255,255,255,.3); }
+  .tb.down { transform: scale(.9); background: rgba(255,255,255,.38); border-color: #fff; box-shadow: 0 0 24px rgba(255,255,255,.55); }
+  .tb { transition: transform .05s; box-shadow: 0 4px 14px rgba(0,0,0,.35); z-index: 1; }
   #setLabel { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); font-size: clamp(40px, 8vw, 110px); font-weight: 900; font-style: italic; color: #fff; text-shadow: 0 0 30px rgba(0,0,0,.6), 0 5px 0 rgba(0,0,0,.35); opacity: 0; transition: opacity .25s; letter-spacing: .04em; }
   body.touch #power { bottom: 330px; }
   body.touch #comment { bottom: 280px; }
@@ -143,13 +147,14 @@
 <div id="banner"><h1>GOOOL!</h1><p></p></div>
 <div id="touch" class="hidden">
   <div id="stickZone"></div>
+  <div id="btnZone"></div>
   <div id="stick"><div id="knob"></div></div>
-  <div class="tb" data-a="shoot" id="tbShoot" style="right:34px;bottom:44px;width:128px;height:128px;font-size:20px;background:rgba(227,10,23,.6)">ŞUT</div>
-  <div class="tb" data-a="pass" id="tbPass" style="right:178px;bottom:30px;width:108px;height:108px;font-size:18px;background:rgba(0,140,255,.45)">PAS</div>
-  <div class="tb" data-a="lob" id="tbLob" style="right:56px;bottom:190px">ORTA</div>
-  <div class="tb" data-a="sprint" style="right:300px;bottom:24px;width:88px;height:88px">DEPAR</div>
-  <div class="tb" data-a="switch" style="right:176px;bottom:158px;width:86px;height:86px">DEĞİŞ</div>
-  <div class="tb" data-a="skill" style="right:300px;bottom:126px;width:80px;height:80px">ÇALIM</div>
+  <div class="tb" data-a="shoot" id="tbShoot" style="right:36px;bottom:56px;width:136px;height:136px;font-size:21px;background:rgba(227,10,23,.6)">ŞUT</div>
+  <div class="tb" data-a="pass" id="tbPass" style="right:198px;bottom:34px;width:116px;height:116px;font-size:19px;background:rgba(0,140,255,.45)">PAS</div>
+  <div class="tb" data-a="lob" id="tbLob" style="right:60px;bottom:222px;width:100px;height:100px">ORTA</div>
+  <div class="tb" data-a="sprint" style="right:342px;bottom:28px;width:96px;height:96px">DEPAR</div>
+  <div class="tb" data-a="switch" style="right:206px;bottom:182px;width:90px;height:90px">DEĞİŞ</div>
+  <div class="tb" data-a="skill" style="right:346px;bottom:156px;width:84px;height:84px">ÇALIM</div>
   <div class="tb" data-a="camera" style="right:16px;top:150px;width:60px;height:60px;font-size:22px">🎥</div>
 </div>
 

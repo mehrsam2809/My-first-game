@@ -265,7 +265,7 @@ export class Match {
     // movement
     if (p.stun <= 0 && p.lunge <= 0 && !(p.fb.anim.action === 'bicycle' || p.fb.anim.action === 'header')) {
       const sprint = inp.held('sprint');
-      let max = p.stats.speed * (sprint ? 1 : 0.72) * (owner ? 0.94 : 1);
+      let max = p.stats.speed * (sprint ? 1 : 0.8) * (owner ? 0.94 : 1);
       if (p.skillT > 0) max *= 1.12;
       if (receiving) {
         const ip = this.interceptPoint(p, tmp3), v = tmp.copy(ip).sub(p.pos); v.y = 0;
@@ -273,7 +273,7 @@ export class Match {
         this.steer(p, d < 0.3 ? v.set(0, 0, 0) : v.multiplyScalar(Math.min(p.stats.speed, d * 3) / d), 26, dt);
         p.wantYaw = Math.atan2(ball.pos.x - p.pos.x, ball.pos.z - p.pos.z);
       } else {
-        this.steer(p, tmp.copy(dir).multiplyScalar(max), owner ? 20 : 24, dt);
+        this.steer(p, tmp.copy(dir).multiplyScalar(max), owner ? 32 : 38, dt);
         p.wantYaw = dir.lengthSq() > 0.04 ? Math.atan2(dir.x, dir.z) : null;
       }
     }
@@ -753,7 +753,7 @@ export class Match {
       if (p.wantYaw != null && p === this.ctrl) want = p.wantYaw;
       else if (sp > 0.9) want = Math.atan2(p.vel.x, p.vel.z);
       else want = Math.atan2(this.ball.pos.x - p.pos.x, this.ball.pos.z - p.pos.z);
-      if (!p.setpiece && p.fb.anim.action !== 'dive' && p.fb.anim.action !== 'siu' && p.lunge <= 0) p.yaw += angDiff(want, p.yaw) * Math.min(1, dt * (p.ball ? 8 : 11));
+      if (!p.setpiece && p.fb.anim.action !== 'dive' && p.fb.anim.action !== 'siu' && p.lunge <= 0) p.yaw += angDiff(want, p.yaw) * Math.min(1, dt * (p === this.ctrl ? (p.ball ? 16 : 20) : (p.ball ? 8 : 11)));
       p.fb.anim.speed = sp;
       p.fb.anim.look = clamp(angDiff(Math.atan2(this.ball.pos.x - p.pos.x, this.ball.pos.z - p.pos.z), p.yaw) * 0.5, -0.8, 0.8);
       p.fb.update(dt);
