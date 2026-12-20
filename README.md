@@ -56,3 +56,17 @@ Dokunmatik ekranlarda sanal joystick ve butonlar otomatik olarak çıkar.
 - `src/audio.js` – Sentezlenmiş ses (seyirci, davul, düdük, spiker)
 
 Takımlar gerçek kulüp isimleriyle yer alıyor (logo yok). Bu, hayran yapımı ve resmî lisanslı olmayan bir oyundur. Ronaldo dışındaki oyuncu isimleri hayalidir.
+
+---
+
+# NOVA: Neon labirent 🟡
+
+`nova/index.html`: neon ışıklı, labirentte kovalamaca türünde bir arcade oyunu. Tek dosya, dış görsel ya da ses yok; her şey kodla çiziliyor ve sentezleniyor.
+
+- **Nova**, parlayan sarı bir yıldız topu. Işık noktalarını topla, seni kovalayan dört neon avcıdan kaç: **Avcı** (üçgen, doğrudan kovalar), **Pusucu** (kare, önünü keser), **Kuşatıcı** (beşgen, arkadan sarar), **Gezgin** (altıgen, etrafında döner).
+- Köşelerdeki **süpernova çekirdeğini** yiyince avcılar maviye döner, art arda yediklerin 200, 400, 800 ve 1600 puan verir.
+- **Atılma:** Boşluk tuşu veya ATIL tuşuyla kısa süre çok hızlı gidersin (3 saniyede bir).
+- Her seviyede **yeni labirent ve yeni renk**; avcılar giderek hızlanır. Bonus taşlar, 10.000 puanda ekstra can, sentez müzik ve efektler.
+- Kontroller: Oklar / WASD / ekranda kaydırma, Boşluk = atılma, P = duraklat, M = ses.
+
+Çalıştırmak için `nova/index.html` dosyasını tarayıcıda açman yeterli.
